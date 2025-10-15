@@ -7,6 +7,15 @@ env/
 /*venv
 *venv   
 
+# Get rid of everything in the build, log, and share folders in repo
+*/build/*
+*/log/*
+*/share/*
+
+ssh_testing/ros2_ws/install
+ssh_testing/ros2_ws/bin
+ssh_testing/ros2_ws/log
+
 devel/
 logs/
 build/
