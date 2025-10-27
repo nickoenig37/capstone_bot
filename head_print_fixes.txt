@@ -1,0 +1,11 @@
+Things that need to be fixed for the head print:
+1. The circles that the camera goes through needs to be bigger ever so slightly so the camera can get through properly
+2. We need to figure out how we are going to thread the holes when the head is one entire print
+3. The hole that's right below the right camera's hole is in the way of the cables connection. This will give some issues
+4. Not necessary/certain on this (i.e. test and talk about this more), but maybe decreasing how high up the camera is ever so slightly. 
+5. Need to consider a possible change to the holes we are tapping, when tapping some of them occasionally are breaking
+
+BIG NOTE:
+There's either 2 ways to do the camera hole, try to make the holes we thread closer down, which would cause the camera lens to stick out more. 
+OR, make the lens completely able to go through the hole and have the stands be relient for keeping it in place (prob preferred, but the stands would still need to be brought down a bit I think)
+
