@@ -1,5 +1,10 @@
 # Noting Down things and installation steps for getting this done 
 
+## Important- checking if other processes are running on the server:
+```bash
+watch -n 5 nvidia-smi
+```
+
 ## 1. Getting SSH access to McMaster's CS servers
 **MAKE SURE YOU ARE ON CAMPUS WIFI OR VPN**
 
@@ -150,4 +155,16 @@ cd /ros2_ws
 colcon build --symlink-install
 source install/setup.bash
 ```
+
+4. run the node for the server:
+```bash
+ros2 run ollama_client ollama_client_node
+```
+
+5.Run the node to send prompts:
+```bash
+ros2 run ollama_client ollama_prompt_node
+```
+
+
 

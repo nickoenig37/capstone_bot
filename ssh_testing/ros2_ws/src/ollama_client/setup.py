@@ -21,6 +21,7 @@ setup(
     entry_points={
         'console_scripts': [
             'ollama_client_node = ollama_client.ollama_client_node:main',
+            'ollama_prompt_node = ollama_client.ollama_prompt_node:main',
         ],
     },
 )
