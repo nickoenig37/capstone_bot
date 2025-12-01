@@ -1,0 +1,77 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+    jetson-header-name = "Jetson 40pin Header";
+    overlay-name = "Waddle Pin Configuration";
+    compatible = "nvidia,p3768-0000+p3767-0000\0nvidia,p3768-0000+p3767-0001\0nvidia,p3768-0000+p3767-0003\0nvidia,p3768-0000+p3767-0004\0nvidia,p3768-0000+p3767-0005\0nvidia,p3768-0000+p3767-0000-super\0nvidia,p3768-0000+p3767-0001-super\0nvidia,p3768-0000+p3767-0003-super\0nvidia,p3768-0000+p3767-0004-super\0nvidia,p3768-0000+p3767-0005-super\0nvidia,p3509-0000+p3767-0000\0nvidia,p3509-0000+p3767-0001\0nvidia,p3509-0000+p3767-0003\0nvidia,p3509-0000+p3767-0004\0nvidia,p3509-0000+p3767-0005";
+
+
+    fragment@0 {
+        target = <&pinmux>;
+
+        __overlay__ {
+            pinctrl-names = "default";
+            pinctrl-0 = <&jetson_io_pinmux>;
+
+            jetson_io_pinmux: exp-header-pinmux {
+                /* 
+                EXAMPLE PIN:
+                hdr40-pin15 {
+                    nvidia,pins = "soc_gpio39_pn1";  Find the name of the pin from the pinmux excel sheet
+                    nvidia,function = "gp";          Pins with special functions need to be specified as a GPIO pin with this line. Ex where needed. Pin 15, Ex where not needed. Pin 29. It is okay guessing whether this line is needed, when you try to load it, it will error, and you can just remove this line
+                    nvidia,tristate = <0x1>;         0 = Tristate disabled (needed for output pin), 1 = Tristate enabled (needed for input pin)
+                    nvidia,enable-input = <0x1>;     0 = Input disabled (needed to disable input pin), 1 = Input enabled (needed for enable input pin)
+                    nvidia,pull = <0x0>;             0 = None, 1 = Pull down, 2 = Pull up
+                };
+
+                EXAMPLE OUTPUT PIN:
+                hdr40-pin15 {
+                    nvidia,pins = "soc_gpio39_pn1";
+                    nvidia,function = "gp";
+                    nvidia,tristate = <0x0>;        Set to 0, disabled
+                    nvidia,enable-input = <0x0>;    Set to 0, disabled
+                    nvidia,pull = <0x0>;
+                };
+
+                EXAMPLE INPUT PIN:
+                hdr40-pin15 {
+                    nvidia,pins = "soc_gpio39_pn1";
+                    nvidia,function = "gp";
+                    nvidia,tristate = <0x1>;        Set to 1, enabled
+                    nvidia,enable-input = <0x1>;    Set to 1, enabled
+                    nvidia,pull = <0x0>;
+                };
+
+                EXAMPLE BIDIRECTIONAL PIN:
+                hdr40-pin15 {
+                    nvidia,pins = "soc_gpio39_pn1";
+                    nvidia,function = "gp";
+                    nvidia,tristate = <0x0>;        Set to 0, disabled
+                    nvidia,enable-input = <0x1>;    Set to 1, enabled
+                    nvidia,pull = <0x0>;
+                };
+                */
+
+
+
+                /* Pin 15 Configuration: Setting it to an input pin */
+                hdr40-pin15 {
+                    nvidia,pins = "soc_gpio39_pn1";
+                    nvidia,function = "gp";         /* Set function to GPIO */
+                    nvidia,tristate = <0x1>;        /* 1 = Enable Tristate */
+                    nvidia,enable-input = <0x1>;    /* 1 = Enable Input */
+                    nvidia,pull = <0x0>;            /* 0 = None */
+                };
+
+                /* Pin 29 Configuration: Setting it to an input pin */
+                hdr40-pin29 {
+                    nvidia,pins = "soc_gpio32_pq5";
+                    nvidia,tristate = <0x1>;        /* 1 = Enable Tristate */
+                    nvidia,enable-input = <0x1>;    /* 1 = Enable Input */
+                    nvidia,pull = <0x0>;            /* 0 = None */
+                };
+	        };
+        };
+    };
+};

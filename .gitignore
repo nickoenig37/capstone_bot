@@ -75,3 +75,5 @@ qtcreator-*
 
 # Catkin custom files
 CATKIN_IGNORE
+
+# Capstone bot specific ignores
