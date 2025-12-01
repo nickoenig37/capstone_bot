@@ -1,0 +1,2 @@
+pygame==2.6.0
+pypot @ git+https://github.com/pollen-robotics/pypot@support-feetech-sts3215
