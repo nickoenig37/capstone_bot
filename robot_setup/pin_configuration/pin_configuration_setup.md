@@ -1,7 +1,7 @@
 # How To Setup a New Pin Configuration
 1. Create a dts file/modify the existing one, `waddle_pin_configuration.dts`, and add the respective pin configurations
     - Instructions for how to set a GPIO pin to in/out/bi-directional is commented in `waddle_pin_configuration.dts`
-    - It is most likely best to create a new one everytime with a different name to not overwrite the last one if it errors out
+    - It is best to create a new one everytime with a different name to not overwrite the last one if it errors out
 2. Run the following to create a `.dtbo` file:
 
     `dtc -O dtb -o waddle_pin_configuration.dtbo <file_name>.dts`

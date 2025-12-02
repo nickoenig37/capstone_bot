@@ -72,6 +72,14 @@
                     nvidia,pull = <0x0>;            /* 0 = None */
                 };
 
+                /* Pin 7 Configuration: Setting it to an output pin */
+                hdr40-pin7 {
+                    nvidia,pins = "soc_gpio59_pac6";
+                    nvidia,tristate = <0x0>;        /* Set to 0, disabled */
+                    nvidia,enable-input = <0x0>;    /* Set to 0, disabled */
+                    nvidia,pull = <0x0>;
+                };
+
                 /* Pin 26 Configuration: Setting it to an output pin */
                 hdr40-pin26 {
                     nvidia,pins = "spi1_cs1_pz7";
