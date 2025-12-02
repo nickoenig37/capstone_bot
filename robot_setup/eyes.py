@@ -3,7 +3,7 @@ import os
 import random
 import time
 from threading import Thread, Event
-from check_pins import verify_pin_mode
+from pin_configuration.check_pins import verify_pin_mode
 
 LEFT_EYE_PIN = 26   # Output pin for the left eye led. This is an SPI pin, but it is disabled such that it can be used as a GPIO pin
 RIGHT_EYE_PIN = 31  # Output pin for the right eye led. This is a GPIO pin

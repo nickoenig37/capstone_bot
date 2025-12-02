@@ -1,7 +1,7 @@
 import Jetson.GPIO as GPIO
 import os
 import time
-from check_pins import verify_pin_mode
+from pin_configuration.check_pins import verify_pin_mode
 
 # Pin definitions, mapping to the physical board numbering using GPIO.BOARD mode
 LEFT_FOOT_PIN = 15    # Input pin for the left foot contact sensor, reading high when contact is made

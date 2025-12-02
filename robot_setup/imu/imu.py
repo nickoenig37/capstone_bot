@@ -6,7 +6,6 @@ import time
 from queue import Queue
 from scipy.spatial.transform import Rotation as R
 
-# Requirement: pip3 install adafruit-circuitpython-bno08x
 from adafruit_bno08x import (
     BNO_REPORT_ROTATION_VECTOR,
     BNO_REPORT_ACCELEROMETER,

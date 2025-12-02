@@ -1,2 +1,11 @@
+# General
+Jetson.GPIO
+
+# IMU
+adafruit-circuitpython-bno08x
+
+# Controller
 pygame==2.6.0
+
+# Servos
 pypot @ git+https://github.com/pollen-robotics/pypot@support-feetech-sts3215
