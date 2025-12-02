@@ -1,15 +1,15 @@
 import Jetson.GPIO as GPIO
+import os
 import random
 import time
 from threading import Thread, Event
 from check_pins import verify_pin_mode
 
-# Temporary until we have a proper pin mapping for the eyes
-LEFT_EYE_PIN = 31 
-RIGHT_EYE_PIN = 33
+LEFT_EYE_PIN = 26   # Output pin for the left eye led. This is an SPI pin, but it is disabled such that it can be used as a GPIO pin
+RIGHT_EYE_PIN = 31  # Output pin for the right eye led. This is a GPIO pin
 
 class Eyes:
-    def __init__(self, blink_duration=5, min_interval=1.0, max_interval=4.0):
+    def __init__(self, blink_duration=0.1, min_interval=1.0, max_interval=4.0):
         # Setup GPIO board mode
         GPIO.setmode(GPIO.BOARD)
 
@@ -38,6 +38,8 @@ class Eyes:
         try:
             while not self._stop_event.is_set():
                 # Blink logic: Close eyes (False), wait, Open (True), wait
+                print("Eyes blinking!")
+
                 self._set_eyes(False)
                 time.sleep(self.blink_duration)
                 self._set_eyes(True)
@@ -63,6 +65,9 @@ class Eyes:
         GPIO.cleanup([LEFT_EYE_PIN, RIGHT_EYE_PIN])
 
 if __name__ == "__main__":
+    if os.geteuid() != 0:
+        raise PermissionError("Root permissions are required to run this script.")
+
     try:
         eyes = Eyes()
         print("Eyes running. Press Ctrl+C to stop.")
