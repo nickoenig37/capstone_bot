@@ -24,9 +24,9 @@ from STservo_sdk.sts import STS_ID  # [NEW IMPORT 2] Manually import the 'STS_ID
 
 # Default setting
 SCS_ID = 1          # The CURRENT ID of the servo you want to change
-NEW_ID = 33         # The NEW ID you want to set
+NEW_ID = 22         # The NEW ID you want to set
 BAUDRATE = 1000000  # SCServo default baudrate
-DEVICENAME = 'COM5' # Check which port is being used on your controller
+DEVICENAME = '/dev/ttyACM0' # Check which port is being used on your controller
                     # ex) Windows: "COM1"  Linux: "/dev/ttyUSB0" Mac: "/dev/tty.usbserial-*"
 
 
