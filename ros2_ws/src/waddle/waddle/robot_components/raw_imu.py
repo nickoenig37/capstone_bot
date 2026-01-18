@@ -39,10 +39,6 @@ class Imu:
         report_interval = int((1 / self.sampling_freq) * 1_000_000)
         self.bno.enable_feature(BNO_REPORT_ACCELEROMETER, report_interval)
         self.bno.enable_feature(BNO_REPORT_GYROSCOPE, report_interval)
-        
-        # We assume you might need Quat later, but walk.py only uses gyro/accel currently.
-        # Enabling it anyway to keep logic consistent.
-        self.bno.enable_feature(BNO_REPORT_ROTATION_VECTOR, report_interval)
 
         if calibrate:
             self.bno.enable_feature(BNO_REPORT_MAGNETOMETER, report_interval)
@@ -51,7 +47,7 @@ class Imu:
 
         # 3. Pre-calculate Orientation Correction
         # This rotation matrix aligns the SENSOR frame to the ROBOT frame
-        self.correction_rot = R.from_identity()
+        self.correction_rot = R.from_matrix(np.eye(3))
         
         if upside_down:
             # Rotate 180 degrees around X axis

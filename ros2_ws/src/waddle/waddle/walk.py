@@ -16,11 +16,6 @@ from robot_components.projector import Projector
 from robot_components.rl_utils import make_action_dict, LowPassActionFilter
 from robot_components.duck_config import DuckConfig
 
-import os
-
-HOME_DIR = os.path.expanduser("~")
-
-
 class RLWalk:
     def __init__(
         self,

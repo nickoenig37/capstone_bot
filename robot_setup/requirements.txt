@@ -1,7 +1,9 @@
 # General
 Jetson.GPIO
+numpy==1.24.4
 
 # IMU
+adafruit-blinka
 adafruit-circuitpython-bno08x
 
 # Controller
