@@ -15,7 +15,6 @@ HEAD_PITCH_RANGE = [-0.78, 0.3]
 HEAD_YAW_RANGE = [-0.5, 0.5]
 HEAD_ROLL_RANGE = [-0.5, 0.5]
 
-
 class XBoxController:
     def __init__(self, command_freq, only_head_control=False):
         self.command_freq = command_freq

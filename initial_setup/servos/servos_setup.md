@@ -8,6 +8,6 @@
 
 `dmesg -w`
 
-- Once you connect the servo controller, you will see a new device connected that will tell you where it connected, which needs to be provided to `configure_all_servos.py`
+- Once you connect the servo controller, you will see a new device connected that will tell you where it connected, which needs to be provided to `set_servo_positions.py`
   - It should be `ttyACM0`, unless we change where the servo controller is connected
 

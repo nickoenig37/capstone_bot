@@ -46,8 +46,6 @@ class Sounds:
     def play_happy(self):
         self.sounds["happy1.wav"].play()
 
-
-
 # Example usage
 if __name__ == "__main__":
     sound_player = Sounds(1.0, "../assets/")

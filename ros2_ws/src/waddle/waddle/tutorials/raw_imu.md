@@ -1,4 +1,5 @@
 # IMU Setup Guide and Important Information on IMU
+- Tutorial For: raw_imu.py, and testing the IMU connection and its values read
 
 ### Pin mapping
 | IMU Pin | Description      | Connection on Board | Wire Color        |

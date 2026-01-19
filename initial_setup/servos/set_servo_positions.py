@@ -8,7 +8,7 @@ import time
 
 from pypot.feetech import FeetechSTS3215IO
 
-def configure_all_servos():
+def set_servo_positions():
     joints = {
         "left_hip_yaw": 20,
         "left_hip_roll": 21,
@@ -74,4 +74,4 @@ def configure_all_servos():
         io.set_goal_position({current_id: target_angle})
 
 if __name__ == "__main__":
-    configure_all_servos()
+    set_servo_positions()

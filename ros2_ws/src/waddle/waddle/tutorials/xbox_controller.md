@@ -1,4 +1,5 @@
 # Setup xbox one controller over bluetooth
+- Tutorial For: xbox_controller.py and testing the connection of the controller and buttons pressed
 - NOTE: This tutorial needs to be followed for every new controller!
 - Before running anything, run the following command and make sure `input` is in the list of permissions:
 

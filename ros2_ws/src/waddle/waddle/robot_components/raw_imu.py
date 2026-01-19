@@ -135,9 +135,18 @@ if __name__ == "__main__":
     try:
         while True:
             data = imu.get_data()
-            print("Gyro:", np.round(data["gyro"], 3))
-            print("Accel:", np.round(data["accelero"], 3))
-            print("---")
+
+            # Unpack values for individual formatting
+            gx, gy, gz = data['gyro']
+            ax, ay, az = data['accelero']
+
+            # Right align, total fixed width of 7, always show 3 decimal places
+            formatted_gyro = f"[{gx:>7.3f}, {gy:>7.3f}, {gz:>7.3f}]"
+            formatted_accel = f"[{ax:>7.3f}, {ay:>7.3f}, {az:>7.3f}]"
+
+            # end='\r' is used to overwrite the same line, remove if multiple lines wanted
+            print(f"Gyro: {formatted_gyro} | Accel: {formatted_accel}", end="\r")
+            
             time.sleep(0.1)
     except KeyboardInterrupt:
         imu.close()

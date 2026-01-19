@@ -12,10 +12,6 @@ class Eyes:
     def __init__(self, blink_duration=0.1, min_interval=1.0, max_interval=4.0):
         # Setup GPIO board mode
         GPIO.setmode(GPIO.BOARD)
-
-        # Verify pin modes to ensure they are set correctly in hardware, before setting them up
-        verify_pin_mode(LEFT_EYE_PIN, GPIO.OUT, GPIO.getmode())
-        verify_pin_mode(RIGHT_EYE_PIN, GPIO.OUT, GPIO.getmode())
         
         # Setup output pins for left and right eyes
         GPIO.setup(LEFT_EYE_PIN, GPIO.OUT, initial=GPIO.HIGH)
@@ -65,9 +61,6 @@ class Eyes:
         GPIO.cleanup([LEFT_EYE_PIN, RIGHT_EYE_PIN])
 
 if __name__ == "__main__":
-    if os.geteuid() != 0:
-        raise PermissionError("Root permissions are required to run this script.")
-
     try:
         eyes = Eyes()
         print("Eyes running. Press Ctrl+C to stop.")
