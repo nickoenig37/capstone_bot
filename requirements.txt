@@ -15,3 +15,6 @@ rustypot==0.1.0 # Must be 0.1.0, otherwise the correct libraries are not provide
 
 # RL
 onnxruntime
+
+# Converstaion Workflow
+faster-whisper
