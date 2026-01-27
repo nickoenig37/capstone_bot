@@ -1,0 +1,20 @@
+# General
+Jetson.GPIO
+numpy==1.24.4
+
+# IMU
+adafruit-blinka
+adafruit-circuitpython-bno08x
+
+# Controller
+pygame==2.6.0
+
+# Servos
+pypot @ git+https://github.com/pollen-robotics/pypot@support-feetech-sts3215
+rustypot==0.1.0 # Must be 0.1.0, otherwise the correct libraries are not provided
+
+# RL
+onnxruntime
+
+# Converstaion Workflow
+faster-whisper
