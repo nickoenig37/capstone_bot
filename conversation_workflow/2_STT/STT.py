@@ -1,7 +1,7 @@
 import time
 from faster_whisper import WhisperModel
 
-AUDIO_FILE_PATH = "./audio_files/harvard.wav"
+AUDIO_FILE_PATH = "./audio_files/test_two.m4a"
 
 # Options: tiny, base, small, medium, large-v2
 # The .en specifies the english only model, which makes it more accurate. It can be removed to work for ALL languages
