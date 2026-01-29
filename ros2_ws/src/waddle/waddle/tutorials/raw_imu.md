@@ -4,10 +4,10 @@
 ### Pin mapping
 | IMU Pin | Description      | Connection on Board | Wire Color        |
 |---------|------------------|---------------------|-------------------|
-| VCC- 1    | Power Supply     | 3.3V or 5V         |   Red                |
-| GND- 9     | Ground           | GND                 |   Black              |
-| SDA- 3     | I2C Data Line    | SDA                 |      Blue          |
-| SCL- 5     | I2C Clock Line   | SCL                 |   Yellow              |
+| VCC- 1  | Power Supply     | 3.3V or 5V          |   Red             |
+| GND- 9  | Ground           | GND                 |   Black           |
+| SDA- 3  | I2C Data Line    | SDA                 |   Blue            |
+| SCL- 5  | I2C Clock Line   | SCL                 |   Yellow          |
 
 If not already done, add your user to the i2c group to have permission to access the i2c bus:
 
