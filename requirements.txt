@@ -14,7 +14,7 @@ pypot @ git+https://github.com/pollen-robotics/pypot@support-feetech-sts3215
 rustypot==0.1.0 # Must be 0.1.0, otherwise the correct libraries are not provided
 
 # RL
-onnxruntime
+onnxruntime-gpu --extra-index-url https://pypi.jetson-ai-lab.io/jp6/cu126
 
 # Converstaion Workflow
 faster-whisper

@@ -3,7 +3,7 @@ from openwakeword.model import Model
 import os
 
 # Default Parameters
-MODEL_PATH = "waddle_wake_word.onnx" 
+DEFAULT_MODEL_PATH = "waddle_wake_word.onnx" 
 CHUNK = 1280
 THRESHOLD = 0.25
 
@@ -11,12 +11,12 @@ class WakeWord:
     """
     The core logic for wake word detection, independent of ROS or Audio Drivers.
     """
-    def __init__(self):        
-        if not os.path.exists(MODEL_PATH):
-            raise FileNotFoundError(f"Wake Word Model not found at: {MODEL_PATH}")
+    def __init__(self, model_path=DEFAULT_MODEL_PATH):        
+        if not os.path.exists(model_path):
+            raise FileNotFoundError(f"Wake Word Model not found at: {model_path}")
 
-        print(f"[Engine] Loading model from: {MODEL_PATH}")
-        self.model = Model(wakeword_models=[MODEL_PATH], inference_framework="onnx")
+        print(f"[Engine] Loading model from: {model_path}")
+        self.model = Model(wakeword_models=[model_path], inference_framework="onnx")
         self.model_name = list(self.model.models.keys())[0]
 
     def process_audio_data(self, audio_data):
@@ -40,6 +40,7 @@ class WakeWord:
 # ==========================================
 def main():
     """
+    An immediate test of the WakeWord engine using the currently connected microphone.
     This block ONLY runs if you execute: python3 wake_word.py
     """
     import pyaudio

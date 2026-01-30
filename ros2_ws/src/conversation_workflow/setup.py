@@ -10,6 +10,9 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+
+        # Manual imports of non-py files
+        ('share/' + package_name + '/components/wake_word', ['conversation_workflow/components/wake_word/waddle_wake_word.onnx']),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -24,7 +27,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'microphone_node = conversation_workflow.microphone_node:main'
+            'wake_word_node = conversation_workflow.wake_word_node:main'
         ],
     },
 )
