@@ -14,8 +14,8 @@ def generate_launch_description():
     
     # Define file paths
     world_launch_file = os.path.join(pkg_gazebo_ros, 'launch', 'gazebo.launch.py')
-    urdf_file_path = os.path.join(pkg_robot_description, 'urdf', 'waddle_description.urdf')
-    
+    urdf_file_path = os.path.join(pkg_robot_description, 'urdf', 'waddle_description_updated.urdf')
+        
     # Launch configuration variables
     use_sim_time = LaunchConfiguration('use_sim_time', default='true')
     x_pose = LaunchConfiguration('x_pose', default='0.0')
