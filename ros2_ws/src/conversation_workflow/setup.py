@@ -1,3 +1,5 @@
+import os
+from glob import glob
 from setuptools import find_packages, setup
 
 package_name = 'conversation_workflow'
@@ -10,6 +12,9 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+
+        # Manual import of the launch file
+        (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
 
         # Manual imports of non-py files
         ('share/' + package_name + '/components/wake_word', ['conversation_workflow/components/wake_word/waddle_wake_word.onnx']),
@@ -27,6 +32,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'conversation_manager_node = conversation_workflow.conversation_manager_node:main',
             'wake_word_node = conversation_workflow.wake_word_node:main',
             'stt_node = conversation_workflow.stt_node:main',
             'llm_node = conversation_workflow.llm_node:main',

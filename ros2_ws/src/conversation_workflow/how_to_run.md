@@ -9,6 +9,12 @@ ros2 run conversation_workflow stt_node
 ```
 
 ## Testing the Conversation Workflow
+- How to run the whole conversation workflow
+
+```bash
+ros2 launch conversation_workflow conversation_workflow.launch.py
+```
+
 - Trigger the VAD/STT node manually to have it immediately listen and convert speech to text:
 
 ```bash
