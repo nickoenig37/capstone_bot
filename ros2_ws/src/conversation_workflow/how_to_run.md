@@ -1,0 +1,16 @@
+## How to Run the Conversation Workflow Package
+1. Go to the `ros2_ws` directory
+2. Run the following commands:
+
+```bash
+colcon build --packages-select conversation_workflow
+source install/setup.bash
+ros2 run conversation_workflow stt_node
+```
+
+## Testing the Conversation Workflow
+- Trigger the VAD/STT node manually to have it immediately listen and convert speech to text:
+
+```bash
+ros2 service call /listen_for_speech std_srvs/srv/Trigger {}
+```

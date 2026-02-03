@@ -37,8 +37,19 @@ class VoiceActivityDetector:
         """
 
         # This throws away all the audio that happened while the robot was thinking, as the stream is still listening in between calls
-        if self.stream.get_read_available() > 0:
-            self.stream.read(self.stream.get_read_available(), exception_on_overflow=False)
+        chunk_count = 0
+        while True:
+            # Check how many frames are ready to be read
+            to_read = self.stream.get_read_available()
+            if to_read == 0:
+                break
+            
+            # Read and discard
+            try:
+                self.stream.read(to_read, exception_on_overflow=False)
+                chunk_count += 1
+            except Exception:
+                break
 
         print("[VAD] Listening for speech...")
         frames = []

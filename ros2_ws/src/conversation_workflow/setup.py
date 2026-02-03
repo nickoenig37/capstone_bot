@@ -27,7 +27,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'wake_word_node = conversation_workflow.wake_word_node:main'
+            'wake_word_node = conversation_workflow.wake_word_node:main',
+            'stt_node = conversation_workflow.stt_node:main',
         ],
     },
 )
