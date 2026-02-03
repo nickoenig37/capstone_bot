@@ -26,7 +26,7 @@ class WakeWordNode(Node):
         pkg_share = get_package_share_directory('conversation_workflow')
         model_path = os.path.join(pkg_share, 'components', 'wake_word', MODEL_PATH)
 
-        self.get_logger().info(f"Initializing Wake Word Node with: {model_path}")
+        self.get_logger().info(f"--- Initializing Wake Word Node with: {model_path} ---")
 
         # Initialize the wake word engine
         self.engine = WakeWord(model_path=model_path)

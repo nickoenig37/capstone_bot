@@ -13,7 +13,7 @@ class STTNode(Node):
     def __init__(self):
         super().__init__('stt_node')
         
-        self.get_logger().info("Initializing STT Node")
+        self.get_logger().info("--- Initializing STT Node ---")
 
         # Load VAD and STT models
         self.vad = VoiceActivityDetector()
