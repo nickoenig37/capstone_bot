@@ -41,7 +41,7 @@ class WakeWord:
 def main():
     """
     An immediate test of the WakeWord engine using the currently connected microphone.
-    This block ONLY runs if you execute: python3 wake_word.py
+    This block ONLY runs if you execute: python wake_word.py
     """
     import pyaudio
 
