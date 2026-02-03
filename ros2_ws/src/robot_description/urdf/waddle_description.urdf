@@ -3,22 +3,22 @@
      Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
      For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
 <robot
-  name="robot_description">
+  name="waddle_description">
   <link
     name="base_link">
     <inertial>
       <origin
-        xyz="-0.024831 0.0023844 0.030298"
+        xyz="-0.025355 0.0025124 0.032207"
         rpy="0 0 0" />
       <mass
-        value="1.0046" />
+        value="0.92474" />
       <inertia
-        ixx="0.0014767"
-        ixy="1.6859E-05"
-        ixz="4.7676E-06"
-        iyy="0.001535"
-        iyz="-3.877E-06"
-        izz="0.0015255" />
+        ixx="0.0014215"
+        ixy="1.7025E-05"
+        ixz="5.6753E-06"
+        iyy="0.0014836"
+        iyz="-3.2758E-06"
+        izz="0.0014992" />
     </inertial>
     <visual>
       <origin
@@ -51,14 +51,14 @@
         xyz="4.9351E-05 -7.9084E-05 -0.00055319"
         rpy="0 0 0" />
       <mass
-        value="0" />
+        value="0.001075" />
       <inertia
-        ixx="0"
-        ixy="0"
-        ixz="0"
-        iyy="0"
-        iyz="0"
-        izz="0" />
+        ixx="4.6686E-08"
+        ixy="-3.8445E-10"
+        ixz="-1.6117E-09"
+        iyy="3.7399E-08"
+        iyz="1.2245E-09"
+        izz="8.3315E-08" />
     </inertial>
     <visual>
       <origin
@@ -150,8 +150,8 @@
     <axis
       xyz="0 0 1" />
     <limit
-      lower="-0.523598775598299"
-      upper="0.523598775598299"
+      lower="-0.5236"
+      upper="0.5236"
       effort="100"
       velocity="100" />
   </joint>
@@ -388,59 +388,6 @@
       velocity="100" />
   </joint>
   <link
-    name="left_foot">
-    <inertial>
-      <origin
-        xyz="0.013467 1.3926E-05 0.0043138"
-        rpy="0 0 0" />
-      <mass
-        value="0" />
-      <inertia
-        ixx="0"
-        ixy="0"
-        ixz="0"
-        iyy="0"
-        iyz="0"
-        izz="0" />
-    </inertial>
-    <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://robot_description/meshes/left_foot.STL" />
-      </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.79216 0.81961 0.93333 1" />
-      </material>
-    </visual>
-    <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://robot_description/meshes/left_foot.STL" />
-      </geometry>
-    </collision>
-  </link>
-  <joint
-    name="left_foot_frame"
-    type="fixed">
-    <origin
-      xyz="-0.001031 -0.0010276 -0.039201"
-      rpy="0 0 0" />
-    <parent
-      link="left_ankle_link" />
-    <child
-      link="left_foot" />
-    <axis
-      xyz="0 0 0" />
-  </joint>
-  <link
     name="right_hip_yaw_link">
     <inertial>
       <origin
@@ -667,8 +614,8 @@
     <axis
       xyz="0 0 1" />
     <limit
-      lower="-1.5707963267949"
-      upper="1.5707963267949"
+      lower="-1.5708"
+      upper="1.5708"
       effort="100"
       velocity="100" />
   </joint>
@@ -725,79 +672,26 @@
     <axis
       xyz="0 0 1" />
     <limit
-      lower="-1.5707963267949"
-      upper="1.5707963267949"
+      lower="-1.5708"
+      upper="1.5708"
       effort="100"
       velocity="100" />
-  </joint>
-  <link
-    name="right_foot">
-    <inertial>
-      <origin
-        xyz="0.013472 -4.4876E-05 0.0042975"
-        rpy="0 0 0" />
-      <mass
-        value="0" />
-      <inertia
-        ixx="0"
-        ixy="0"
-        ixz="0"
-        iyy="0"
-        iyz="0"
-        izz="0" />
-    </inertial>
-    <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://robot_description/meshes/right_foot.STL" />
-      </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.79216 0.81961 0.93333 1" />
-      </material>
-    </visual>
-    <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://robot_description/meshes/right_foot.STL" />
-      </geometry>
-    </collision>
-  </link>
-  <joint
-    name="right_foot_frame"
-    type="fixed">
-    <origin
-      xyz="-0.0010786 -0.00068961 -0.039207"
-      rpy="0 0 0" />
-    <parent
-      link="right_ankle_link" />
-    <child
-      link="right_foot" />
-    <axis
-      xyz="0 0 0" />
   </joint>
   <link
     name="neck_pitch_link">
     <inertial>
       <origin
-        xyz="-0.012276 0.0027809 0.034282"
+        xyz="-0.0045955 0.0018543 0.0088128"
         rpy="0 0 0" />
       <mass
         value="0.023939" />
       <inertia
-        ixx="4.3415E-06"
-        ixy="7.9006E-08"
-        ixz="9.0212E-07"
-        iyy="6.2363E-06"
-        iyz="-9.9982E-08"
-        izz="2.1577E-06" />
+        ixx="4.472E-06"
+        ixy="6.9372E-08"
+        ixz="5.8647E-07"
+        iyy="6.2368E-06"
+        iyz="-9.1108E-08"
+        izz="2.0267E-06" />
     </inertial>
     <visual>
       <origin
@@ -836,8 +730,8 @@
     <axis
       xyz="0 0 1" />
     <limit
-      lower="-0.349065850398866"
-      upper="1.13446401379631"
+      lower="-0.34907"
+      upper="1.1345"
       effort="100"
       velocity="100" />
   </joint>
@@ -845,17 +739,17 @@
     name="head_pitch_link">
     <inertial>
       <origin
-        xyz="0.0051013 0.00073228 0.026627"
+        xyz="0.0045969 0.00037339 0.010986"
         rpy="0 0 0" />
       <mass
-        value="0.01355" />
+        value="0.023268" />
       <inertia
-        ixx="7.7145E-06"
-        ixy="-8.2502E-08"
-        ixz="-6.9092E-07"
-        iyy="6.4222E-06"
-        iyz="-1.1721E-07"
-        izz="3.549E-06" />
+        ixx="9.5066E-06"
+        ixy="-4.9915E-08"
+        ixz="-3.2317E-07"
+        iyy="8.9516E-06"
+        iyz="-1.6188E-07"
+        izz="4.453E-06" />
     </inertial>
     <visual>
       <origin
@@ -894,8 +788,8 @@
     <axis
       xyz="0 0 1" />
     <limit
-      lower="-0.785398163397448"
-      upper="0.785398163397448"
+      lower="-0.7854"
+      upper="0.7854"
       effort="100"
       velocity="100" />
   </joint>
@@ -952,8 +846,8 @@
     <axis
       xyz="0 0 1" />
     <limit
-      lower="-2.79252680319093"
-      upper="2.79252680319093"
+      lower="-2.7925"
+      upper="2.7925"
       effort="100"
       velocity="100" />
   </joint>
@@ -961,17 +855,17 @@
     name="head_roll_link">
     <inertial>
       <origin
-        xyz="-0.041286 0.0027097 0.0052099"
+        xyz="-0.0031045 0.0010746 0.022519"
         rpy="0 0 0" />
       <mass
-        value="0.38092" />
+        value="0.023086" />
       <inertia
-        ixx="0.00097289"
-        ixy="-4.2099E-06"
-        ixz="-0.00014444"
-        iyy="0.0012144"
-        iyz="1.9171E-05"
-        izz="0.0019838" />
+        ixx="6.4993E-06"
+        ixy="-7.3545E-09"
+        ixz="-3.3397E-08"
+        iyy="4.725E-06"
+        iyz="2.5984E-08"
+        izz="6.9245E-06" />
     </inertial>
     <visual>
       <origin
@@ -984,7 +878,7 @@
       <material
         name="">
         <color
-          rgba="0.75294 0.75294 0.75294 1" />
+          rgba="0.79216 0.81961 0.93333 1" />
       </material>
     </visual>
     <collision>
@@ -1010,63 +904,10 @@
     <axis
       xyz="0 0 1" />
     <limit
-      lower="-0.523598775598299"
-      upper="0.523598775598299"
+      lower="-0.5236"
+      upper="0.5236"
       effort="100"
       velocity="100" />
-  </joint>
-  <link
-    name="head">
-    <inertial>
-      <origin
-        xyz="0.0096373 -0.00018422 -0.021914"
-        rpy="0 0 0" />
-      <mass
-        value="0" />
-      <inertia
-        ixx="0"
-        ixy="0"
-        ixz="0"
-        iyy="0"
-        iyz="0"
-        izz="0" />
-    </inertial>
-    <visual>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://robot_description/meshes/head.STL" />
-      </geometry>
-      <material
-        name="">
-        <color
-          rgba="0.79216 0.81961 0.93333 1" />
-      </material>
-    </visual>
-    <collision>
-      <origin
-        xyz="0 0 0"
-        rpy="0 0 0" />
-      <geometry>
-        <mesh
-          filename="package://robot_description/meshes/head.STL" />
-      </geometry>
-    </collision>
-  </link>
-  <joint
-    name="head_frame"
-    type="fixed">
-    <origin
-      xyz="-0.059865 0.0018333 0.034015"
-      rpy="0 0 0" />
-    <parent
-      link="head_roll_link" />
-    <child
-      link="head" />
-    <axis
-      xyz="0 0 0" />
   </joint>
   <link
     name="left_antenna_link">
@@ -1121,8 +962,8 @@
     <axis
       xyz="0 0 1" />
     <limit
-      lower="-1.5707963267949"
-      upper="1.5707963267949"
+      lower="-1.5708"
+      upper="1.5708"
       effort="100"
       velocity="100" />
   </joint>
@@ -1179,26 +1020,26 @@
     <axis
       xyz="0 0 1" />
     <limit
-      lower="-1.5707963267949"
-      upper="1.5707963267949"
+      lower="-1.5708"
+      upper="1.5708"
       effort="100"
       velocity="100" />
   </joint>
   <link
-    name="trunk">
+    name="head">
     <inertial>
       <origin
-        xyz="-0.011089 -0.00030209 -0.028803"
+        xyz="0.016115 0.00098187 -0.029922"
         rpy="0 0 0" />
       <mass
-        value="0" />
+        value="0.35783" />
       <inertia
-        ixx="0"
-        ixy="0"
-        ixz="0"
-        iyy="0"
-        iyz="0"
-        izz="0" />
+        ixx="0.00096639"
+        ixy="-4.2026E-06"
+        ixz="-0.0001444"
+        iyy="0.0012097"
+        iyz="1.9145E-05"
+        izz="0.0019769" />
     </inertial>
     <visual>
       <origin
@@ -1206,7 +1047,7 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://robot_description/meshes/trunk.STL" />
+          filename="package://robot_description/meshes/head.STL" />
       </geometry>
       <material
         name="">
@@ -1220,20 +1061,20 @@
         rpy="0 0 0" />
       <geometry>
         <mesh
-          filename="package://robot_description/meshes/trunk.STL" />
+          filename="package://robot_description/meshes/head.STL" />
       </geometry>
     </collision>
   </link>
   <joint
-    name="trunk_frame"
+    name="head_joint"
     type="fixed">
     <origin
-      xyz="-0.027711 0.0031389 0.083841"
+      xyz="-0.059865 0.0018333 0.034015"
       rpy="0 0 0" />
     <parent
-      link="base_link" />
+      link="head_roll_link" />
     <child
-      link="trunk" />
+      link="head" />
     <axis
       xyz="0 0 0" />
   </joint>

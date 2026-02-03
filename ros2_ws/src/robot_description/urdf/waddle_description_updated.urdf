@@ -1,13 +1,10 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
-     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
-     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
-<robot name="robot_description">
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="waddle_description">
   <link name="base_link">
     <inertial>
-      <origin xyz="-0.024831 0.0023844 0.030298" rpy="0 0 0" />
-      <mass value="1.0046" />
-      <inertia ixx="0.0014767" ixy="1.6859E-05" ixz="4.7676E-06" iyy="0.001535" iyz="-3.877E-06" izz="0.0015255" />
+      <origin xyz="-0.025355 0.0025124 0.032207" rpy="0 0 0" />
+      <mass value="0.92474" />
+      <inertia ixx="0.0014215" ixy="1.7025E-05" ixz="5.6753E-06" iyy="0.0014836" iyz="-3.2758E-06" izz="0.0014992" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -28,9 +25,24 @@
   <link name="imu_link">
     <inertial>
       <origin xyz="4.9351E-05 -7.9084E-05 -0.00055319" rpy="0 0 0" />
-      <mass value="1e-9" />
-      <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0" />
+      <mass value="0.001075" />
+      <inertia ixx="4.6686E-08" ixy="-3.8445E-10" ixz="-1.6117E-09" iyy="3.7399E-08" iyz="1.2245E-09" izz="8.3315E-08" />
     </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://robot_description/meshes/imu_link.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://robot_description/meshes/imu_link.STL" />
+      </geometry>
+    </collision>
   </link>
   <joint name="imu_joint" type="fixed">
     <origin xyz="-0.044573 0.004644 0.087812" rpy="0 0 0" />
@@ -65,7 +77,7 @@
     <parent link="base_link" />
     <child link="left_hip_yaw_link" />
     <axis xyz="0 0 1" />
-    <limit lower="-0.523598775598299" upper="0.523598775598299" effort="100" velocity="100" />
+    <limit lower="-0.5236" upper="0.5236" effort="100" velocity="100" />
   </joint>
   <link name="left_hip_roll_link">
     <inertial>
@@ -93,7 +105,7 @@
     <origin xyz="0.0022176 -0.0017193 -0.064382" rpy="0 0 0" />
     <parent link="left_hip_yaw_link" />
     <child link="left_hip_roll_link" />
-    <axis xyz="0 0 1" />
+    <axis xyz="1 0 0" />
     <limit lower="-0.43633" upper="0.43633" effort="100" velocity="100" />
   </joint>
   <link name="left_hip_pitch_link">
@@ -122,7 +134,7 @@
     <origin xyz="-0.015107 0.056033 -0.0021393" rpy="0 0 0" />
     <parent link="left_hip_roll_link" />
     <child link="left_hip_pitch_link" />
-    <axis xyz="0 0 1" />
+    <axis xyz="0 1 0" />
     <limit lower="-1.2217" upper="0.5236" effort="100" velocity="100" />
   </joint>
   <link name="left_knee_link">
@@ -151,7 +163,7 @@
     <origin xyz="0.0036524 -0.0019682 -0.078541" rpy="0 0 0" />
     <parent link="left_hip_pitch_link" />
     <child link="left_knee_link" />
-    <axis xyz="0 0 1" />
+    <axis xyz="0 1 0" />
     <limit lower="-1.5708" upper="1.5708" effort="100" velocity="100" />
   </joint>
   <link name="left_ankle_link">
@@ -180,21 +192,8 @@
     <origin xyz="0.0036524 -0.0019682 -0.078541" rpy="0 0 0" />
     <parent link="left_knee_link" />
     <child link="left_ankle_link" />
-    <axis xyz="0 0 1" />
+    <axis xyz="0 1 0" />
     <limit lower="-1.5708" upper="1.5708" effort="100" velocity="100" />
-  </joint>
-  <link name="left_foot">
-    <inertial>
-      <origin xyz="0.013467 1.3926E-05 0.0043138" rpy="0 0 0" />
-      <mass value="1e-9" />
-      <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0" />
-    </inertial>
-  </link>
-  <joint name="left_foot_frame" type="fixed">
-    <origin xyz="-0.001031 -0.0010276 -0.039201" rpy="0 0 0" />
-    <parent link="left_ankle_link" />
-    <child link="left_foot" />
-    <axis xyz="0 0 0" />
   </joint>
   <link name="right_hip_yaw_link">
     <inertial>
@@ -251,7 +250,7 @@
     <origin xyz="0.0022176 -0.0017181 -0.064382" rpy="0 0 0" />
     <parent link="right_hip_yaw_link" />
     <child link="right_hip_roll_link" />
-    <axis xyz="0 0 1" />
+    <axis xyz="1 0 0" />
     <limit lower="-0.43633" upper="0.43633" effort="100" velocity="100" />
   </joint>
   <link name="right_hip_pitch_link">
@@ -280,7 +279,7 @@
     <origin xyz="-0.018303 -0.055113 0.00016795" rpy="0 0 0" />
     <parent link="right_hip_roll_link" />
     <child link="right_hip_pitch_link" />
-    <axis xyz="0 0 1" />
+    <axis xyz="0 1 0" />
     <limit lower="-0.5236" upper="1.2217" effort="100" velocity="100" />
   </joint>
   <link name="right_knee_link">
@@ -309,8 +308,8 @@
     <origin xyz="0.0043642 -0.0012666 -0.078106" rpy="0 0 0" />
     <parent link="right_hip_pitch_link" />
     <child link="right_knee_link" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.5707963267949" upper="1.5707963267949" effort="100" velocity="100" />
+    <axis xyz="0 1 0" />
+    <limit lower="-1.5708" upper="1.5708" effort="100" velocity="100" />
   </joint>
   <link name="right_ankle_link">
     <inertial>
@@ -338,27 +337,14 @@
     <origin xyz="0.0027486 -0.0012338 -0.079014" rpy="0 0 0" />
     <parent link="right_knee_link" />
     <child link="right_ankle_link" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.5707963267949" upper="1.5707963267949" effort="100" velocity="100" />
-  </joint>
-  <link name="right_foot">
-    <inertial>
-      <origin xyz="0.013472 -4.4876E-05 0.0042975" rpy="0 0 0" />
-      <mass value="1e-9" />
-      <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0" />
-    </inertial>
-  </link>
-  <joint name="right_foot_frame" type="fixed">
-    <origin xyz="-0.0010786 -0.00068961 -0.039207" rpy="0 0 0" />
-    <parent link="right_ankle_link" />
-    <child link="right_foot" />
-    <axis xyz="0 0 0" />
+    <axis xyz="0 1 0" />
+    <limit lower="-1.5708" upper="1.5708" effort="100" velocity="100" />
   </joint>
   <link name="neck_pitch_link">
     <inertial>
-      <origin xyz="-0.012276 0.0027809 0.034282" rpy="0 0 0" />
+      <origin xyz="-0.0045955 0.0018543 0.0088128" rpy="0 0 0" />
       <mass value="0.023939" />
-      <inertia ixx="4.3415E-06" ixy="7.9006E-08" ixz="9.0212E-07" iyy="6.2363E-06" iyz="-9.9982E-08" izz="2.1577E-06" />
+      <inertia ixx="4.472E-06" ixy="6.9372E-08" ixz="5.8647E-07" iyy="6.2368E-06" iyz="-9.1108E-08" izz="2.0267E-06" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -380,14 +366,14 @@
     <origin xyz="-0.0027499 0.002995 0.085508" rpy="0 0 0" />
     <parent link="base_link" />
     <child link="neck_pitch_link" />
-    <axis xyz="0 0 1" />
-    <limit lower="-0.349065850398866" upper="1.13446401379631" effort="100" velocity="100" />
+    <axis xyz="0 1 0" />
+    <limit lower="-0.34907" upper="1.1345" effort="100" velocity="100" />
   </joint>
   <link name="head_pitch_link">
     <inertial>
-      <origin xyz="0.0051013 0.00073228 0.026627" rpy="0 0 0" />
-      <mass value="0.01355" />
-      <inertia ixx="7.7145E-06" ixy="-8.2502E-08" ixz="-6.9092E-07" iyy="6.4222E-06" iyz="-1.1721E-07" izz="3.549E-06" />
+      <origin xyz="0.0045969 0.00037339 0.010986" rpy="0 0 0" />
+      <mass value="0.023268" />
+      <inertia ixx="9.5066E-06" ixy="-4.9915E-08" ixz="-3.2317E-07" iyy="8.9516E-06" iyz="-1.6188E-07" izz="4.453E-06" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -409,8 +395,8 @@
     <origin xyz="-0.022298 0.0023891 0.062073" rpy="0 0 0" />
     <parent link="neck_pitch_link" />
     <child link="head_pitch_link" />
-    <axis xyz="0 0 1" />
-    <limit lower="-0.785398163397448" upper="0.785398163397448" effort="100" velocity="100" />
+    <axis xyz="0 1 0" />
+    <limit lower="-0.7854" upper="0.7854" effort="100" velocity="100" />
   </joint>
   <link name="head_yaw_link">
     <inertial>
@@ -439,13 +425,13 @@
     <parent link="head_pitch_link" />
     <child link="head_yaw_link" />
     <axis xyz="0 0 1" />
-    <limit lower="-2.79252680319093" upper="2.79252680319093" effort="100" velocity="100" />
+    <limit lower="-2.7925" upper="2.7925" effort="100" velocity="100" />
   </joint>
   <link name="head_roll_link">
     <inertial>
-      <origin xyz="-0.041286 0.0027097 0.0052099" rpy="0 0 0" />
-      <mass value="0.38092" />
-      <inertia ixx="0.00097289" ixy="-4.2099E-06" ixz="-0.00014444" iyy="0.0012144" iyz="1.9171E-05" izz="0.0019838" />
+      <origin xyz="-0.0031045 0.0010746 0.022519" rpy="0 0 0" />
+      <mass value="0.023086" />
+      <inertia ixx="6.4993E-06" ixy="-7.3545E-09" ixz="-3.3397E-08" iyy="4.725E-06" iyz="2.5984E-08" izz="6.9245E-06" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -453,7 +439,7 @@
         <mesh filename="package://robot_description/meshes/head_roll_link.STL" />
       </geometry>
       <material name="">
-        <color rgba="0.75294 0.75294 0.75294 1" />
+        <color rgba="0.79216 0.81961 0.93333 1" />
       </material>
     </visual>
     <collision>
@@ -467,21 +453,8 @@
     <origin xyz="0.059032 -0.00015405 0.0064003" rpy="0 0 0" />
     <parent link="head_yaw_link" />
     <child link="head_roll_link" />
-    <axis xyz="0 0 1" />
-    <limit lower="-0.523598775598299" upper="0.523598775598299" effort="100" velocity="100" />
-  </joint>
-  <link name="head">
-    <inertial>
-      <origin xyz="0.0096373 -0.00018422 -0.021914" rpy="0 0 0" />
-      <mass value="1e-9" />
-      <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0" />
-    </inertial>
-  </link>
-  <joint name="head_frame" type="fixed">
-    <origin xyz="-0.059865 0.0018333 0.034015" rpy="0 0 0" />
-    <parent link="head_roll_link" />
-    <child link="head" />
-    <axis xyz="0 0 0" />
+    <axis xyz="1 0 0" />
+    <limit lower="-0.5236" upper="0.5236" effort="100" velocity="100" />
   </joint>
   <link name="left_antenna_link">
     <inertial>
@@ -509,8 +482,8 @@
     <origin xyz="-0.13584 0.061796 -0.01426" rpy="0 0 0" />
     <parent link="head_roll_link" />
     <child link="left_antenna_link" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.5707963267949" upper="1.5707963267949" effort="100" velocity="100" />
+    <axis xyz="0 1 0" />
+    <limit lower="-1.5708" upper="1.5708" effort="100" velocity="100" />
   </joint>
   <link name="right_antenna_link">
     <inertial>
@@ -538,20 +511,35 @@
     <origin xyz="-0.13646 -0.059496 -0.011474" rpy="0 0 0" />
     <parent link="head_roll_link" />
     <child link="right_antenna_link" />
-    <axis xyz="0 0 1" />
-    <limit lower="-1.5707963267949" upper="1.5707963267949" effort="100" velocity="100" />
+    <axis xyz="0 1 0" />
+    <limit lower="-1.5708" upper="1.5708" effort="100" velocity="100" />
   </joint>
-  <link name="trunk">
+  <link name="head">
     <inertial>
-      <origin xyz="-0.011089 -0.00030209 -0.028803" rpy="0 0 0" />
-      <mass value="1e-9" />
-      <inertia ixx="0" ixy="0" ixz="0" iyy="0" iyz="0" izz="0" />
+      <origin xyz="0.016115 0.00098187 -0.029922" rpy="0 0 0" />
+      <mass value="0.35783" />
+      <inertia ixx="0.00096639" ixy="-4.2026E-06" ixz="-0.0001444" iyy="0.0012097" iyz="1.9145E-05" izz="0.0019769" />
     </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://robot_description/meshes/head.STL" />
+      </geometry>
+      <material name="">
+        <color rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="package://robot_description/meshes/head.STL" />
+      </geometry>
+    </collision>
   </link>
-  <joint name="trunk_frame" type="fixed">
-    <origin xyz="-0.027711 0.0031389 0.083841" rpy="0 0 0" />
-    <parent link="base_link" />
-    <child link="trunk" />
+  <joint name="head_joint" type="fixed">
+    <origin xyz="-0.059865 0.0018333 0.034015" rpy="0 0 0" />
+    <parent link="head_roll_link" />
+    <child link="head" />
     <axis xyz="0 0 0" />
   </joint>
 </robot>
