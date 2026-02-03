@@ -3,22 +3,22 @@
      Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
      For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
 <robot
-  name="robot_description">
+  name="waddle_description_axis_updated">
   <link
     name="base_link">
     <inertial>
       <origin
-        xyz="-0.022605 -0.0004826 -0.053301"
+        xyz="-0.024809 0.0023821 0.030237"
         rpy="0 0 0" />
       <mass
-        value="0.92474" />
+        value="1.0035" />
       <inertia
-        ixx="0.0014215"
-        ixy="1.7025E-05"
-        ixz="5.6753E-06"
-        iyy="0.0014836"
-        iyz="-3.2758E-06"
-        izz="0.0014992" />
+        ixx="0.0014767"
+        ixy="1.6859E-05"
+        ixz="4.7692E-06"
+        iyy="0.0015349"
+        iyz="-3.8782E-06"
+        izz="0.0015254" />
     </inertial>
     <visual>
       <origin
@@ -44,24 +44,7 @@
       </geometry>
     </collision>
   </link>
-  <joint
-    name="neck_pitch_joint"
-    type="revolute">
-    <origin
-      xyz="0 0 0"
-      rpy="0 0 0" />
-    <parent
-      link="base_link" />
-    <child
-      link="neck_pitch_link" />
-    <axis
-      xyz="0 1 0" />
-    <limit
-      lower="-0.34907"
-      upper="1.1345"
-      effort="100"
-      velocity="100" />
-  </joint>
+
   <link
     name="imu_link">
     <inertial>
@@ -106,7 +89,7 @@
     name="imu_joint"
     type="fixed">
     <origin
-      xyz="-0.041823 0.001649 0.0023043"
+      xyz="-0.044573 0.004644 0.087812"
       rpy="0 0 0" />
     <parent
       link="base_link" />
@@ -159,7 +142,7 @@
     name="left_hip_yaw_joint"
     type="revolute">
     <origin
-      xyz="-0.017747 0.034356 -0.023725"
+      xyz="-0.020497 0.037351 0.061783"
       rpy="0 0 0" />
     <parent
       link="base_link" />
@@ -449,7 +432,7 @@
     name="right_hip_yaw_joint"
     type="revolute">
     <origin
-      xyz="-0.020302 -0.035575 -0.021951"
+      xyz="-0.023052 -0.03258 0.063557"
       rpy="0 0 0" />
     <parent
       link="base_link" />
@@ -739,7 +722,7 @@
     name="neck_pitch_joint"
     type="revolute">
     <origin
-      xyz="0 0 0"
+      xyz="-0.0027499 0.002995 0.085508"
       rpy="0 0 0" />
     <parent
       link="base_link" />
@@ -753,6 +736,7 @@
       effort="100"
       velocity="100" />
   </joint>
+
   <link
     name="head_pitch_link">
     <inertial>
