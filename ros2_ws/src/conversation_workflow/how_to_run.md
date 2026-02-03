@@ -20,3 +20,9 @@ ros2 service call /listen_for_speech std_srvs/srv/Trigger {}
 ```bash
 ros2 topic pub /waddle/speak std_msgs/msg/String "data: 'Hello, I am Waddle.'" --once
 ```
+
+- Trigger the LLM node manually to have it generate a response based on your prompt:
+
+```bash
+ros2 topic pub /waddle/llm_input std_msgs/msg/String "data: 'Who is the president of the United States?'" --once
+```

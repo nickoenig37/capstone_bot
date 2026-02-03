@@ -29,6 +29,7 @@ setup(
         'console_scripts': [
             'wake_word_node = conversation_workflow.wake_word_node:main',
             'stt_node = conversation_workflow.stt_node:main',
+            'llm_node = conversation_workflow.llm_node:main',
             'tts_node = conversation_workflow.tts_node:main',
         ],
     },
