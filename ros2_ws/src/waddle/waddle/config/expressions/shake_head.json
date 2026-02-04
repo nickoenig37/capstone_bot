@@ -1,42 +1,42 @@
 [
     {
-        "duration": 0.125,
+        "duration": 0.175,
         "joints": {
             "head_yaw": 0.9
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "head_yaw": -0.9
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "head_yaw": 0.9
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "head_yaw": -0.9
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "head_yaw": 0.9
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "head_yaw": -0.9
         }
     },
     {
-        "duration": 0.125,
+        "duration": 0.175,
         "joints": {
             "head_yaw": 0
         }

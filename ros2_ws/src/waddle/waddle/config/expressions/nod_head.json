@@ -1,0 +1,44 @@
+[
+    {
+        "duration": 0.175,
+        "joints": {
+            "head_pitch": -0.45
+        }
+    },
+    {
+        "duration": 0.35,
+        "joints": {
+            "head_pitch": 0.45
+        }
+    },
+    {
+        "duration": 0.35,
+        "joints": {
+            "head_pitch": -0.45
+        }
+    },
+    {
+        "duration": 0.35,
+        "joints": {
+            "head_pitch": 0.45
+        }
+    },
+    {
+        "duration": 0.35,
+        "joints": {
+            "head_pitch": -0.45
+        }
+    },
+    {
+        "duration": 0.35,
+        "joints": {
+            "head_pitch": 0.45
+        }
+    },
+    {
+        "duration": 0.175,
+        "joints": {
+            "head_yaw": 0
+        }
+    }
+]

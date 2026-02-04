@@ -3,18 +3,22 @@ import sys
 import os
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 
+import argparse
 import time
 import json
 from robot_components.duck_config import DuckConfig
 from robot_components.rustypot_position_hwi import HWI
 
 class EmotePlayer:
-    def __init__(self):
-        self.duck_config = DuckConfig("../../config/duck_config/duck_config.json")
-        self.hwi = HWI(self.duck_config)
+    def __init__(self, duck_config, hwi):
+        self.duck_config = duck_config
+        self.hwi = hwi
         self.control_freq = 50 # Hz
         
     def load_emote(self, filename):
+        if not os.path.exists(filename):
+            raise FileNotFoundError(f"Emote file does not exist: {filename}")
+
         with open(filename, 'r') as f:
             return json.load(f)
 
@@ -34,9 +38,6 @@ class EmotePlayer:
 
     def play(self, filename):
         keyframes = self.load_emote(filename)
-        
-        # Turn on with stiff motors (high torque)
-        self.hwi.turn_on()
         
         # Get initial state
         # We need to map the array back to a dict to match our JSON structure
@@ -74,9 +75,20 @@ class EmotePlayer:
             start_pose = target_pose
             
         print("Emote finished.")
-        # Optional: return to init pose or turn off
-        # self.hwi.turn_off() 
 
 if __name__ == "__main__":
-    player = EmotePlayer()
-    player.play("new_emote.json")
+    # Ex run. py --expression_file ../../config/expressions/shake_head.json
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--expression_file", type=str, required=True)
+    args = parser.parse_args()
+
+    # Initialize HWI to pass into EmotePlayer
+    duck_config = DuckConfig("../../config/duck_config/duck_config.json")
+    hwi = HWI(duck_config)
+
+    # Set robot to starting position before playing emote
+    print("Moving robot to starting position.")
+    hwi.turn_on()
+
+    player = EmotePlayer(duck_config, hwi)
+    player.play(args.expression_file)
