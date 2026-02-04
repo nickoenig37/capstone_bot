@@ -1,12 +1,3 @@
-# ALL VENV SHIT
-venv/
-ENV/
-env/
-.venv/
-.env/
-/*venv
-*venv   
-
 .vscode/*
 # Get rid of everything in the build, log, and share folders in repo
 */build/*
@@ -77,3 +68,10 @@ qtcreator-*
 CATKIN_IGNORE
 
 # Capstone bot specific ignores
+venv/
+ENV/
+env/
+.venv/
+.env/
+/*venv
+*venv  
