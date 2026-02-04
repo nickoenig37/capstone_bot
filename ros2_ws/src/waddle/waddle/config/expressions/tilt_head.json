@@ -1,0 +1,20 @@
+[
+    {
+        "duration": 0.5,
+        "joints": {
+            "head_roll": -0.7
+        }
+    },
+    {
+        "duration": 3.0,
+        "joints": {
+            "head_roll": -0.7
+        }
+    },
+    {
+        "duration": 0.5,
+        "joints": {
+            "head_roll": 0.0
+        }
+    }
+]

@@ -1,0 +1,30 @@
+[
+    {
+        "duration": 0.5,
+        "joints": {
+            "neck_pitch": 0.729,
+            "head_pitch": -0.79
+        }
+    },
+    {
+        "duration": 0.5,
+        "joints": {
+            "neck_pitch": 0,
+            "head_pitch": 0
+        }
+    },
+    {
+        "duration": 0.5,
+        "joints": {
+            "neck_pitch": 0.729,
+            "head_pitch": -0.79
+        }
+    },
+    {
+        "duration": 0.5,
+        "joints": {
+            "neck_pitch": 0,
+            "head_pitch": 0
+        }
+    }
+]
