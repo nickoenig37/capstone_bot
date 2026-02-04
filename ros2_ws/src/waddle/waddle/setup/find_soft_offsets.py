@@ -2,11 +2,16 @@
 Find the offsets to set in self.joints_offsets in hwi_feetech_pwm_control.py
 """
 
+# Add parent directory to path
+import sys
+import os
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
 from robot_components.rustypot_position_hwi import HWI
 from robot_components.duck_config import DuckConfig
 import time
 
-dummy_config = DuckConfig(config_json_path=None, ignore_default=True)
+dummy_config = DuckConfig(config_json_path="../config/duck_config/duck_config.json", ignore_default=True)
 
 print("======")
 print(

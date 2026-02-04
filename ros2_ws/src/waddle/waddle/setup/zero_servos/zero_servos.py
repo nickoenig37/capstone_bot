@@ -3,7 +3,6 @@ This file zeros each servo at a time with a delay of 1 second
 """
 
 import time
-
 from pypot.feetech import FeetechSTS3215IO
 
 def zero_servos():
@@ -22,23 +21,6 @@ def zero_servos():
         "right_hip_pitch": 12,
         "right_knee": 13,
         "right_ankle": 14,
-    }
-
-    offsets = {
-        "left_hip_yaw": 0,
-        "left_hip_roll": 0,
-        "left_hip_pitch": -7.96,
-        "left_knee": 0,
-        "left_ankle": 5,
-        "neck_pitch": 0,
-        "head_pitch": 0,
-        "head_yaw": 0,
-        "head_roll": 0,
-        "right_hip_yaw": 0,
-        "right_hip_roll": 0,
-        "right_hip_pitch": 6.29,
-        "right_knee": 1.54,
-        "right_ankle": -5.41,
     }
 
     joints_inv = {v: k for k, v in joints.items()}
@@ -69,7 +51,7 @@ def zero_servos():
         # print id of motor and its current position, and set it to 0
         current_position = io.get_present_position([current_id])[0]
         print(f"Current position: {current_position} degrees")
-        io.set_goal_position({current_id: offsets[joints_inv[current_id]]})
+        io.set_goal_position({current_id: 0})
 
 if __name__ == "__main__":
     zero_servos()

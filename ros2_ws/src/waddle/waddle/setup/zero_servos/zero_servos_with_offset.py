@@ -24,6 +24,23 @@ def zero_servos():
         "right_ankle": 14,
     }
 
+    offsets = {
+        "left_hip_yaw": 0,
+        "left_hip_roll": 0,
+        "left_hip_pitch": 0,
+        "left_knee": 0,
+        "left_ankle": 0,
+        "neck_pitch": 0,
+        "head_pitch": 0,
+        "head_yaw": 0,
+        "head_roll": 0,
+        "right_hip_yaw": 0,
+        "right_hip_roll": 0,
+        "right_hip_pitch": 0,
+        "right_knee": 0,
+        "right_ankle": 0,
+    }
+
     joints_inv = {v: k for k, v in joints.items()}
 
     ids = list(joints.values())
@@ -52,7 +69,7 @@ def zero_servos():
         # print id of motor and its current position, and set it to 0
         current_position = io.get_present_position([current_id])[0]
         print(f"Current position: {current_position} degrees")
-        io.set_goal_position({current_id: 0})
+        io.set_goal_position({current_id: offsets[joints_inv[current_id]]})
 
 if __name__ == "__main__":
     zero_servos()

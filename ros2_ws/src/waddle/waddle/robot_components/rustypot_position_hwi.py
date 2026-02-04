@@ -115,10 +115,9 @@ class HWI:
         joints_positions is a dictionary with joint names as keys and joint positions as values
         Warning: expects radians
         """
-        ids_positions = {
-            self.joints[joint]: position + self.joints_offsets[joint]
-            for joint, position in joints_positions.items()
-        }
+        ids_positions = self.init_pos.copy()
+        for joint, position in joints_positions.items():
+            ids_positions[joint] = position + self.joints_offsets[joint]
 
         self.io.write_goal_position(
             list(self.joints.values()), list(ids_positions.values())

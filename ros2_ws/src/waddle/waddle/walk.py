@@ -20,7 +20,7 @@ class RLWalk:
     def __init__(
         self,
         onnx_model_path: str,
-        duck_config_path: str = "./duck_config/duck_config.json",
+        duck_config_path: str = "./config/duck_config/duck_config.json",
         serial_port: str = "/dev/ttyACM0",
         control_freq: float = 50,
         pid=[30, 0, 0],
@@ -343,7 +343,7 @@ if __name__ == "__main__":
         "--duck_config_path",
         type=str,
         required=False,
-        default="./duck_config/duck_config.json",
+        default="./config/duck_config/duck_config.json",
     )
     parser.add_argument("-a", "--action_scale", type=float, default=0.25)
     parser.add_argument("-p", type=int, default=30)

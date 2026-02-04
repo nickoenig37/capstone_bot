@@ -1,0 +1,44 @@
+[
+    {
+        "duration": 0.125,
+        "joints": {
+            "head_yaw": 0.9
+        }
+    },
+    {
+        "duration": 0.25,
+        "joints": {
+            "head_yaw": -0.9
+        }
+    },
+    {
+        "duration": 0.25,
+        "joints": {
+            "head_yaw": 0.9
+        }
+    },
+    {
+        "duration": 0.25,
+        "joints": {
+            "head_yaw": -0.9
+        }
+    },
+    {
+        "duration": 0.25,
+        "joints": {
+            "head_yaw": 0.9
+        }
+    },
+    {
+        "duration": 0.25,
+        "joints": {
+            "head_yaw": -0.9
+        }
+    },
+    {
+        "duration": 0.125,
+        "joints": {
+            "head_yaw": 0
+        }
+    }
+]

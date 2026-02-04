@@ -8,7 +8,7 @@ class DuckConfig:
 
     def __init__(
         self,
-        config_json_path: Optional[str] = "./duck_config/duck_config.json",
+        config_json_path: Optional[str] = "./config/duck_config/duck_config.json",
         ignore_default: bool = False,
     ):
         """
