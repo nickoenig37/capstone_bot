@@ -9,7 +9,7 @@ def main():
     GPIO.setmode(GPIO.BOARD)
 
     output_pin = 15
-    mode = GPIO.OUT
+    mode = GPIO.IN
 
     if mode == GPIO.OUT:
         GPIO.setup(output_pin, GPIO.OUT, initial=GPIO.HIGH)
@@ -26,6 +26,14 @@ def main():
             GPIO.cleanup()
     elif mode == GPIO.IN:
         GPIO.setup(output_pin, GPIO.IN)
+
+        try:
+            while True:
+                time.sleep(1)
+                input_value = GPIO.input(output_pin)
+                print("Read value {} from pin {}".format(input_value, output_pin))
+        finally:
+            GPIO.cleanup()
 
 if __name__ == '__main__':
     main()
