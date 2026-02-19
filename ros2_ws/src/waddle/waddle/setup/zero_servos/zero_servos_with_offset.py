@@ -24,21 +24,22 @@ def zero_servos():
         "right_ankle": 14,
     }
 
+    # In units of degrees, not rads
     offsets = {
         "left_hip_yaw": 0,
         "left_hip_roll": 0,
-        "left_hip_pitch": 0,
-        "left_knee": 0,
-        "left_ankle": 0,
+        "left_hip_pitch": 1.8,
+        "left_knee": -0.31,
+        "left_ankle": -3.56,
         "neck_pitch": 0,
         "head_pitch": 0,
         "head_yaw": 0,
         "head_roll": 0,
         "right_hip_yaw": 0,
         "right_hip_roll": 0,
-        "right_hip_pitch": 0,
-        "right_knee": 0,
-        "right_ankle": 0,
+        "right_hip_pitch": 3.74,
+        "right_knee": -4.88,
+        "right_ankle": 1.98,
     }
 
     joints_inv = {v: k for k, v in joints.items()}

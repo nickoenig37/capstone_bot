@@ -93,7 +93,7 @@ class RLWalk:
         if self.commands:
             self.xbox_controller = XBoxController(self.command_freq)
 
-        self.PRM = PolyReferenceMotion("./model/polynomial_coefficients.pkl")
+        self.PRM = PolyReferenceMotion("./config/model/polynomial_coefficients.pkl")
         self.imitation_i = 0
         self.imitation_phase = np.array([0, 0])
         self.phase_frequency_factor = 1.0
