@@ -53,7 +53,8 @@ def set_servo_positions():
 
         # print id of motor and its current position
         current_position = io.get_present_position([current_id])[0]
-        print(f"Current position: {current_position} degrees")
+        current_position_radians = current_position * 3.141592653589793 / 180
+        print(f"Current position: {current_position} degrees -> {current_position_radians} radians")
 
         user_input = input(f"Enter target (-180 to 180) for {joints_inv[current_id]}'s position. Invalid entries will skip the dof:")
         if user_input.strip():
