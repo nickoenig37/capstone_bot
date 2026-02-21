@@ -18,6 +18,7 @@ setup(
 
         # Manual imports of non-py files
         ('share/' + package_name + '/components/wake_word', ['conversation_workflow/components/wake_word/waddle_wake_word.onnx']),
+        ('share/' + package_name + '/assets/bootup_sounds', glob('conversation_workflow/assets/bootup_sounds/*.wav')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,

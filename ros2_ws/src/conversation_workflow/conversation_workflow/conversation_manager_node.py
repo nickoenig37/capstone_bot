@@ -1,7 +1,11 @@
+import os
+import random
+import subprocess
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool, String
 from std_srvs.srv import Trigger
+from ament_index_python import get_package_share_directory
 
 class State:
     IDLE = "IDLE"
@@ -15,6 +19,18 @@ class ConversationManagerNode(Node):
         
         self.get_logger().info("--- Initializing Conversation Manager ---")
         self.state = State.IDLE
+
+        # --- Load bootup sounds to play when the wake word is detected ---
+        try:
+            pkg_share = get_package_share_directory('conversation_workflow')
+            bootup_dir = os.path.join(pkg_share, 'assets', 'bootup_sounds')
+            self.bootup_files = [os.path.join(bootup_dir, f) for f in os.listdir(bootup_dir) if f.endswith('.wav')]
+            
+            if not self.bootup_files:
+                self.get_logger().warn("Warning: No .wav files found in the 'bootup_sounds' directory.")
+        except Exception as e:
+            self.get_logger().error(f"Failed to load bootup sounds directory: {e}")
+            self.bootup_files = []
 
         # --- Define the inputs, the subscriptions that the Manager listens to --- 
         self.create_subscription(Bool, '/waddle/wake_detected', self.on_wake_detected, 10) # Wake Word: When the user has spoken the wake word and the robot should start listening
@@ -40,6 +56,17 @@ class ConversationManagerNode(Node):
 
         self.get_logger().info("WAKE DETECTED. Switching to LISTENING state.")
         self.state = State.LISTENING
+
+        # Play a random bootup sound to indicate that the robot has heard the wake word and is listening
+        self.get_logger().info("GOING TO PLAY")
+        self.get_logger().info(f"Bootup files found: {len(self.bootup_files)}")
+        if self.bootup_files:
+            self.get_logger().info("FOUND FILES")
+            sound_to_play = random.choice(self.bootup_files)
+
+            # Use aplay (native Linux audio player). We use subprocess.run to block execution for the 0.5s the bootup sound plays.
+            # If we don't block, the STT mic will open and record the bootup sound.
+            subprocess.run(['aplay', '-q', sound_to_play])
         
         # Call STT Service asynchronously by first checking that the stt client is available, and then calling it
         if not self.stt_client.wait_for_service(timeout_sec=1.0):
