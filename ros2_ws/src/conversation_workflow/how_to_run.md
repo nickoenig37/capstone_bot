@@ -5,7 +5,7 @@
 ```bash
 colcon build --packages-select conversation_workflow
 source install/setup.bash
-ros2 run conversation_workflow stt_node
+ros2 launch conversation_workflow conversation_workflow.launch.py
 ```
 
 ## Testing the Conversation Workflow

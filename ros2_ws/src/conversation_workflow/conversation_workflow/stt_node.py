@@ -1,63 +1,58 @@
+#!/usr/bin/env python3
+
 import rclpy
 from rclpy.node import Node
-from std_srvs.srv import Trigger
+from std_msgs.msg import String
+import numpy as np
 
-from conversation_workflow.components.voice_activity_detector.voice_activity_detector import VoiceActivityDetector
+from conversation_workflow.srv import Transcribe 
 from conversation_workflow.components.STT.STT import STT
 
 class STTNode(Node):
     """
-    A ROS2 Node that handles the "Listening Phase" of the conversation.
-    It combines VAD (listening for silence) and STT (transcribing audio).
+    A ROS2 Node that handles the STT of the conversation.
     """
     def __init__(self):
         super().__init__('stt_node')
-        
-        self.get_logger().info("--- Initializing STT Node ---")
 
         # Load VAD and STT models
-        self.vad = VoiceActivityDetector()
+        self.get_logger().info("--- Initializing STT Node ---")
         self.stt = STT()
 
-        # Create a service for the manager node to call when it wants the robot to listen for speech
-        # Uses the standard 'Trigger' service type:
-        # Request: (empty)
-        # Response: success (bool), message (string - the transcribed text)
-        self.srv = self.create_service(Trigger, 'listen_for_speech', self.listen_callback)
+        # Service server to receive audio data
+        self.srv = self.create_service(Transcribe, 'transcribe_audio', self.transcribe_callback)
+        
+        # Publisher to send the resulting text to the Conversation Manager
+        self.text_pub = self.create_publisher(String, '/waddle/user_text', 10)
                 
-        self.get_logger().info("STT Node Ready. Waiting for service request")
+        self.get_logger().info("STT Node Ready. Waiting for service request with audio payload.")
 
-    def listen_callback(self, request, response):
+    def transcribe_callback(self, request, response):
         """
-        Callback function for the 'listen_for_speech' service.
-        This function uses VAD to listen for speech until silence is detected,
-        then uses STT to transcribe the captured audio, and returns the transcription.
+        Callback function for the 'transcribe_audio' service. It receives audio data in the form of an array of int16 samples,
+        processes it through the STT model,and publishes the transcribed text to the Conversation Manager.
         """
-        self.get_logger().info("Service 'listen_for_speech' called. Listening...")
+        self.get_logger().info(f"Received audio payload ({len(request.audio_data)} samples). Transcribing...")
         
-        # Runs the VAD to capture audio until silence
-        audio_data = self.vad.listen_until_silence()
+        # Reconstruct numpy array from ROS 2 list, and convert to float32 for the STT model
+        audio_int16 = np.array(request.audio_data, dtype=np.int16)
+        audio_float32 = audio_int16.astype(np.float32) / 32768.0
 
-        # If no audio was captured (e.g., timeout, interruption, or no speech), return a failure
-        if audio_data is None:
-            self.get_logger().warn("No speech detected or VAD interrupted.")
-            response.success = False
-            response.message = ""
-            return response
-
-        # Runs the STT to transcribe the captured audio
-        self.get_logger().info(f"Speech detected ({len(audio_data)} samples). Transcribing...")
-        transcription = self.stt.transcribe(audio_data)
+        # Trancribe the audio using the STT model
+        transcription = self.stt.transcribe(audio_float32)
         
-        # Populates the response based on transcription result
+        # Log the transcription result and publish it to the Conversation Manager if it's not empty
         if transcription:
-            self.get_logger().info(f"TRANSCRIPTION RESULT: '{transcription}'")
+            self.get_logger().info(f"TRANSCRIPTION: '{transcription}'")
+            
+            msg = String()
+            msg.data = transcription
+            self.text_pub.publish(msg)
+            
             response.success = True
-            response.message = transcription
         else:
             self.get_logger().warn("Transcribed text was empty.")
             response.success = False
-            response.message = ""
 
         return response
 
@@ -74,3 +69,6 @@ def main(args=None):
     finally:
         node.destroy_node()
         rclpy.shutdown()
+
+if __name__ == '__main__':
+    main()

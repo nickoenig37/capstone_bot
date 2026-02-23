@@ -5,31 +5,31 @@ def generate_launch_description():
     return LaunchDescription([
         Node(
             package='conversation_workflow',
-            executable='wake_word_node',
-            name='wake_word_node',
+            executable='audio_capture_node.py',
+            name='audio_capture_node',
             output='screen'
         ),
         Node(
             package='conversation_workflow',
-            executable='stt_node',
+            executable='stt_node.py',
             name='stt_node',
             output='screen'
         ),
         Node(
             package='conversation_workflow',
-            executable='llm_node',
+            executable='llm_node.py',
             name='llm_node',
             output='screen'
         ),
         Node(
             package='conversation_workflow',
-            executable='tts_node',
+            executable='tts_node.py',
             name='tts_node',
             output='screen'
         ),
         Node(
             package='conversation_workflow',
-            executable='conversation_manager_node',
+            executable='conversation_manager_node.py',
             name='conversation_manager_node',
             output='screen'
         ),

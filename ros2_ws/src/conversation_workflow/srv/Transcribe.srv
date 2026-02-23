@@ -1,0 +1,5 @@
+# Request: The raw audio data captured from the mic
+int16[] audio_data
+---
+# Response: Simple success acknowledgment
+bool success
