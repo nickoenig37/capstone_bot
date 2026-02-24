@@ -72,6 +72,6 @@ venv/
 ENV/
 env/
 .venv/
-.env/
+*.env
 /*venv
 *venv  
