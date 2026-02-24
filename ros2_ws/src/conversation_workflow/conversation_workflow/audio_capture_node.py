@@ -7,6 +7,7 @@ import pyaudio
 import numpy as np
 import os
 from collections import deque
+from enum import Enum, auto
 from ament_index_python.packages import get_package_share_directory
 
 from conversation_workflow.srv import Transcribe 
@@ -22,6 +23,12 @@ THRESHOLD = 0.25                      # Detection threshold for the wake word mo
 SILENCE_TIMEOUT = 2                     # Number of seconds of silence after wake word was just detected before VAD is terminated
 SPEECH_TIMEOUT = 10                     # Number of seconds of continuous speech before VAD is terminated
 CHUNK_DURATION_SEC = CHUNK_SIZE / RATE  # Number of seconds each audio chunk runs for, used to track total speech/silence duration per chunk
+
+# Defines the different states of the Audio Capture Node
+class AudioState(Enum):
+    WAITING_FOR_WAKE = auto()
+    RECORDING_SPEECH = auto()
+    WAITING_FOR_STT = auto()
 
 class AudioCaptureNode(Node):
     """
@@ -45,7 +52,7 @@ class AudioCaptureNode(Node):
         self.vad_engine = VoiceActivityDetector()
 
         # Initialize state machine to be in the WAITING_FOR_WAKE state, with an empty ring buffer and speech frames list
-        self.state = "WAITING_FOR_WAKE"
+        self.state = AudioState.WAITING_FOR_WAKE
         maxlen = int((RATE / CHUNK_SIZE) * PRE_WAKE_BUFFER_SEC)
         self.ring_buffer = deque(maxlen=maxlen)
         self.speech_frames = []
@@ -87,7 +94,7 @@ class AudioCaptureNode(Node):
         audio_int16 = np.frombuffer(data, dtype=np.int16)
 
         # If the node is waiting for the wake word, add audio to the ring buffer and check for wake word detection
-        if self.state == "WAITING_FOR_WAKE":
+        if self.state == AudioState.WAITING_FOR_WAKE:
             # Add the latest audio chunk to the ring buffer. This automatically discards old audio if the buffer is full
             self.ring_buffer.append(audio_int16)
             
@@ -101,7 +108,7 @@ class AudioCaptureNode(Node):
                 self.speech_frames = list(self.ring_buffer)
                 
                 # Transition to the RECORDING_SPEECH state to start capturing the user's speech after the wake word
-                self.state = "RECORDING_SPEECH"
+                self.state = AudioState.RECORDING_SPEECH
 
                 # Reset timers when recording speech starts
                 self.speech_duration_sec = 0.0
@@ -114,7 +121,7 @@ class AudioCaptureNode(Node):
                 self.wake_engine.reset()
 
         # If the node is currently recording speech, add audio to the speech frames and check for voice activity status
-        elif self.state == "RECORDING_SPEECH":
+        elif self.state == AudioState.RECORDING_SPEECH:
             # Add the latest audio chunk to the speech frames list, which will be sent to the STT server once silence is detected
             self.speech_frames.append(audio_int16)
 
@@ -129,22 +136,22 @@ class AudioCaptureNode(Node):
             if status == "end":
                 self.get_logger().info("Silence detected. Shipping audio to STT server...")
                 self.send_to_stt()
-                self.state = "WAITING_FOR_STT"
+                self.state = AudioState.WAITING_FOR_STT
 
             # If user has not said anything for SILENCE_TIMEOUT seconds after saying the wake word, initiate STT request to avoid infinite recording
             elif status == "silence" and self.silence_duration_sec >= SILENCE_TIMEOUT:
                 self.get_logger().info("Silence timeout reached. Shipping audio to STT server...")
                 self.send_to_stt()
-                self.state = "WAITING_FOR_STT"
+                self.state = AudioState.WAITING_FOR_STT
 
             # If user has been speaking for SPEECH_TIMEOUT seconds without stopping, initiate STT request to avoid infinite recording
             elif self.speech_duration_sec >= SPEECH_TIMEOUT:
                 self.get_logger().info("Speech timeout reached. Shipping audio to STT server...")
                 self.send_to_stt()
-                self.state = "WAITING_FOR_STT"
+                self.state = AudioState.WAITING_FOR_STT
 
         # If the node is waiting for the STT server to respond, do nothing with the audio data but keep draining the buffer to prevent hardware crashes
-        elif self.state == "WAITING_FOR_STT":
+        elif self.state == AudioState.WAITING_FOR_STT:
             pass
 
     def send_to_stt(self):
@@ -191,7 +198,7 @@ class AudioCaptureNode(Node):
         """
         self.ring_buffer.clear()
         self.speech_frames.clear()
-        self.state = "WAITING_FOR_WAKE"
+        self.state = AudioState.WAITING_FOR_WAKE
         self.get_logger().info("Ready for next interaction.")
 
     def destroy_node(self):

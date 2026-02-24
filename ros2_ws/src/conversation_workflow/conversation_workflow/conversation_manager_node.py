@@ -3,23 +3,24 @@
 import os
 import random
 import subprocess
+from enum import Enum, auto
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool, String
 from ament_index_python import get_package_share_directory
 
-class State:
-    IDLE = "IDLE"
-    LISTENING = "LISTENING"
-    THINKING = "THINKING"
-    SPEAKING = "SPEAKING"
+class ManagerState(Enum):
+    IDLE = auto()
+    LISTENING = auto()
+    THINKING = auto()
+    SPEAKING = auto()
 
 class ConversationManagerNode(Node):
     def __init__(self):
         super().__init__('conversation_manager_node')
         
         self.get_logger().info("--- Initializing Conversation Manager ---")
-        self.state = State.IDLE
+        self.state = ManagerState.IDLE
 
         # --- Load bootup sounds to play when the wake word is detected ---
         try:
@@ -52,11 +53,11 @@ class ConversationManagerNode(Node):
         Transitions the state from IDLE to LISTENING and plays a random bootup sound.
         """
         # If we are already doing something, ignore the wake word. This prevents the robot from triggering itself while talking.
-        if self.state != State.IDLE:
+        if self.state != ManagerState.IDLE:
             return
 
         self.get_logger().info("WAKE DETECTED. Playing sound and switching to LISTENING state.")
-        self.state = State.LISTENING
+        self.state = ManagerState.LISTENING
 
         # Play a random bootup sound to indicate the robot is now listening for user input
         if self.bootup_files:
@@ -67,12 +68,12 @@ class ConversationManagerNode(Node):
         """
         Triggers when the user has finished speaking and the transcribed text is ready from the STT node.
         """
-        if self.state != State.LISTENING:
+        if self.state != ManagerState.LISTENING:
             return
 
         user_text = msg.data
         self.get_logger().info(f"Heard: '{user_text}'. Sending to LLM...")
-        self.state = State.THINKING
+        self.state = ManagerState.THINKING
         self.llm_pub.publish(msg)
 
     def on_llm_reply(self, msg):
@@ -81,13 +82,13 @@ class ConversationManagerNode(Node):
         Transitions from THINKING to SPEAKING, and sends the generated text to the TTS node.
         """
         # Only accept LLM output if we are actually waiting for it
-        if self.state != State.THINKING:
+        if self.state != ManagerState.THINKING:
             return
 
         ai_response = msg.data
         self.get_logger().info(f"LLM response: '{ai_response}'. Switching to SPEAKING.")
         
-        self.state = State.SPEAKING
+        self.state = ManagerState.SPEAKING
         self.tts_pub.publish(msg)
 
     def on_tts_done(self, msg):
@@ -95,9 +96,9 @@ class ConversationManagerNode(Node):
         Triggers when the TTS node has finished speaking.
         Transitions from SPEAKING to IDLE, and resets the state to be ready for the next interaction.
         """
-        if self.state == State.SPEAKING:
+        if self.state == ManagerState.SPEAKING:
             self.get_logger().info("Interaction Complete. Returning to IDLE.")
-            self.state = State.IDLE
+            self.state = ManagerState.IDLE
 
 def main(args=None):
     rclpy.init(args=args)
