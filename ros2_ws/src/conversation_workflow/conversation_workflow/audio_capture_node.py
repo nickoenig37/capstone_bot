@@ -22,6 +22,7 @@ THRESHOLD = 0.25                      # Detection threshold for the wake word mo
 
 SILENCE_TIMEOUT = 2                     # Number of seconds of silence after wake word was just detected before VAD is terminated
 SPEECH_TIMEOUT = 10                     # Number of seconds of continuous speech before VAD is terminated
+FOLLOW_UP_TIMEOUT = 10                  # Number of seconds to wait for user's follow up after robot's response before needing wake word again
 CHUNK_DURATION_SEC = CHUNK_SIZE / RATE  # Number of seconds each audio chunk runs for, used to track total speech/silence duration per chunk
 
 # Defines the different states of the Audio Capture Node
@@ -29,6 +30,8 @@ class AudioState(Enum):
     WAITING_FOR_WAKE = auto()
     RECORDING_SPEECH = auto()
     WAITING_FOR_STT = auto()
+    WAITING_FOR_TTS = auto()
+    WAITING_FOR_FOLLOW_UP = auto()
 
 class AudioCaptureNode(Node):
     """
@@ -37,6 +40,8 @@ class AudioCaptureNode(Node):
     - WAITING_FOR_WAKE: Continuously listens for the wake word. Maintains a ring buffer of recent audio to capture pre-wake context.
     - RECORDING_SPEECH: After wake word detection, continues to record audio and uses a Voice Activity Detector to determine when the user has stopped speaking.
     - WAITING_FOR_STT: After recording, waits for the STT service to process the audio before resetting to WAITING_FOR_WAKE.
+    - WAITING_FOR_TTS: After STT is complete, waits for the TTS service to finish speaking before transitioning to WAITING_FOR_FOLLOW_UP.
+    - WAITING_FOR_FOLLOW_UP: After TTS is complete, waits for a follow-up command before resetting to WAITING_FOR_WAKE.
     The node publishes a Boolean message to the /waddle/wake_detected topic when the wake word is detected,
     and it calls the 'transcribe_audio' service to send the recorded audio for transcription.
     """
@@ -60,6 +65,7 @@ class AudioCaptureNode(Node):
         # Track durations while RECORDING_SPEECH
         self.speech_duration_sec = 0.0
         self.silence_duration_sec = 0.0
+        self.follow_up_duration_sec = 0.0
 
         # Audio Stream
         self.p = pyaudio.PyAudio()
@@ -74,6 +80,8 @@ class AudioCaptureNode(Node):
         # Publishers & Services
         self.wake_pub = self.create_publisher(Bool, '/waddle/wake_detected', 10)
         self.stt_client = self.create_client(Transcribe, 'transcribe_audio')
+        self.timeout_pub = self.create_publisher(Bool, '/waddle/follow_up_timeout', 10)
+        self.tts_sub = self.create_subscription(Bool, '/waddle/speech_done', self.tts_callback, 10)
 
         # Read the mic fast enough to prevent ALSA buffer overflows
         self.create_timer(0.01, self.audio_callback)
@@ -150,8 +158,35 @@ class AudioCaptureNode(Node):
                 self.send_to_stt()
                 self.state = AudioState.WAITING_FOR_STT
 
-        # If the node is waiting for the STT server to respond, do nothing with the audio data but keep draining the buffer to prevent hardware crashes
-        elif self.state == AudioState.WAITING_FOR_STT:
+        # If the node has already spoken and is now waiting for the next response, listen until something is said or timeout is reached
+        elif self.state == AudioState.WAITING_FOR_FOLLOW_UP:
+            # Increment the recording duration by how many seconds a chunk is
+            self.follow_up_duration_sec += CHUNK_DURATION_SEC
+            
+            # Use VAD to see if the user starts talking within the 10-second window
+            status = self.vad_engine.process_chunk(audio_int16)
+            
+            # If speech was detected, transition back to RECORDING_SPEECH to capture the response
+            if status == "speech" or status == "start":
+                self.get_logger().info("Follow-up speech detected! Recording...")
+                self.speech_frames.append(audio_int16)
+                self.state = AudioState.RECORDING_SPEECH
+                self.speech_duration_sec = 0.0
+                self.silence_duration_sec = 0.0
+            
+            # If the user does not speak within the FOLLOW_UP_TIMEOUT window, reset back to needing a wake word
+            elif self.follow_up_duration_sec >= FOLLOW_UP_TIMEOUT:
+                self.get_logger().info("Follow-up timeout reached. Reverting to wake word.")
+
+                # Explicitly tell the manager to stop waiting
+                timeout_msg = Bool()
+                timeout_msg.data = True
+                self.timeout_pub.publish(timeout_msg)
+
+                self.reset_to_idle()
+
+        # If the node is waiting for the STT or TTS server to respond, do nothing with the audio data but keep draining the buffer to prevent hardware crashes
+        elif self.state == AudioState.WAITING_FOR_STT or self.state == AudioState.WAITING_FOR_TTS:
             pass
 
     def send_to_stt(self):
@@ -180,17 +215,34 @@ class AudioCaptureNode(Node):
         """
         Callback function that is called when the STT service responds. It checks if the response indicates success,
         and logs a warning if the STT server reported a failure. If there was an exception during the service call,
-        it logs an error with the exception details. Finally, it resets the node back to the WAITING_FOR_WAKE state
+        it logs an error with the exception details. Finally, it transitions the node to the WAITING_FOR_TTS state
         to be ready for the next interaction.
         """
         try:
             response = future.result()
             if not response.success:
                 self.get_logger().warn("STT server reported a failure.")
+                self.reset_to_idle()
+                return
         except Exception as e:
             self.get_logger().error(f"STT Service call failed: {e}")
+            self.reset_to_idle()
+            return
         
-        self.reset_to_idle()
+        # Success: Now wait for the robot to actually speak and finish.
+        self.state = AudioState.WAITING_FOR_TTS
+        self.get_logger().info("STT complete. Waiting for robot to finish speaking...")
+
+    def tts_callback(self, msg):
+        """
+        Called when the TTS node finishes playing the robot's response, allowing the robot to know to listen for the next response.
+        """
+        if self.state == AudioState.WAITING_FOR_TTS and msg.data == True:
+            self.state = AudioState.WAITING_FOR_FOLLOW_UP
+            self.follow_up_duration_sec = 0.0
+            self.ring_buffer.clear()
+            self.speech_frames.clear()
+            self.get_logger().info("Robot finished speaking. Listening for follow-up (10s timeout)...")
 
     def reset_to_idle(self):
         """

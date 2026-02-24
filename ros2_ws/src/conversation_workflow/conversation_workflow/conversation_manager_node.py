@@ -14,6 +14,7 @@ class ManagerState(Enum):
     LISTENING = auto()
     THINKING = auto()
     SPEAKING = auto()
+    WAITING_FOR_FOLLOW_UP = auto()
 
 class ConversationManagerNode(Node):
     def __init__(self):
@@ -35,14 +36,15 @@ class ConversationManagerNode(Node):
             self.bootup_files = []
 
         # --- Define the inputs, the subscriptions that the Manager listens to --- 
-        self.create_subscription(Bool, '/waddle/wake_detected', self.on_wake_detected, 10) # Wake Word: When the user has spoken the wake word and the robot should start listening
-        self.create_subscription(String, '/waddle/user_text', self.on_user_text, 10)       # User Text: When the user has finished speaking and the transcribed text is ready to be sent to the LLM
-        self.create_subscription(String, '/waddle/llm_output', self.on_llm_reply, 10)      # LLM Output: When the LLM has generated a response and the robot should speak it
-        self.create_subscription(Bool, '/waddle/speech_done', self.on_tts_done, 10)        # TTS Done: When TTS has finished speaking and the robot can return to idle
+        self.create_subscription(Bool, '/waddle/wake_detected', self.on_wake_detected, 10)          # Wake Word: When the user has spoken the wake word and the robot should start listening
+        self.create_subscription(String, '/waddle/user_text', self.on_user_text, 10)                # User Text: When the user has finished speaking and the transcribed text is ready to be sent to the LLM
+        self.create_subscription(String, '/waddle/llm_output', self.on_llm_reply, 10)               # LLM Output: When the LLM has generated a response and the robot should speak it
+        self.create_subscription(Bool, '/waddle/speech_done', self.on_tts_done, 10)                 # TTS Done: When TTS has finished speaking and the robot can return to idle
+        self.create_subscription(Bool, '/waddle/follow_up_timeout', self.on_follow_up_timeout, 10)  # Follow-up Timeout: When the user does not speak within the follow-up timeout window and the robot should reset to idle
 
         # --- Define the outputs, the publishers/services that the Manager uses ---
-        self.llm_pub = self.create_publisher(String, '/waddle/llm_input', 10)              # LLM Input: To send text that the human said to the LLM node
-        self.tts_pub = self.create_publisher(String, '/waddle/speak', 10)                  # TTS Input: To send generated text from the LLM to the TTS node
+        self.llm_pub = self.create_publisher(String, '/waddle/llm_input', 10)                       # LLM Input: To send text that the human said to the LLM node
+        self.tts_pub = self.create_publisher(String, '/waddle/speak', 10)                           # TTS Input: To send generated text from the LLM to the TTS node
 
         self.get_logger().info("Manager Ready. State: IDLE")
 
@@ -68,7 +70,7 @@ class ConversationManagerNode(Node):
         """
         Triggers when the user has finished speaking and the transcribed text is ready from the STT node.
         """
-        if self.state != ManagerState.LISTENING:
+        if self.state not in [ManagerState.LISTENING, ManagerState.WAITING_FOR_FOLLOW_UP]:
             return
 
         user_text = msg.data
@@ -97,7 +99,15 @@ class ConversationManagerNode(Node):
         Transitions from SPEAKING to IDLE, and resets the state to be ready for the next interaction.
         """
         if self.state == ManagerState.SPEAKING:
-            self.get_logger().info("Interaction Complete. Returning to IDLE.")
+            self.get_logger().info("Interaction Complete. Returning to Waiting for explicit follow-up or timeout.")
+            self.state = ManagerState.WAITING_FOR_FOLLOW_UP
+
+    def on_follow_up_timeout(self, msg):
+        """
+        Triggers explicitly when the audio node reports the follow-up window has closed.
+        """
+        if self.state == ManagerState.WAITING_FOR_FOLLOW_UP and msg.data == True:
+            self.get_logger().info("Received timeout signal from audio node. Returning to IDLE.")
             self.state = ManagerState.IDLE
 
 def main(args=None):
