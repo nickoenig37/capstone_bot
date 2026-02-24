@@ -19,6 +19,10 @@ PRE_WAKE_BUFFER_SEC = 5               # Amount of audio (in seconds) to keep in 
 MODEL_PATH = "waddle_wake_word.onnx"  # Default model filename for wake word detection
 THRESHOLD = 0.25                      # Detection threshold for the wake word model
 
+SILENCE_TIMEOUT = 2                     # Number of seconds of silence after wake word was just detected before VAD is terminated
+SPEECH_TIMEOUT = 10                     # Number of seconds of continuous speech before VAD is terminated
+CHUNK_DURATION_SEC = CHUNK_SIZE / RATE  # Number of seconds each audio chunk runs for, used to track total speech/silence duration per chunk
+
 class AudioCaptureNode(Node):
     """
     A ROS2 Node that captures audio from the microphone, detects a wake word, and then records the subsequent speech until silence is detected.
@@ -45,6 +49,10 @@ class AudioCaptureNode(Node):
         maxlen = int((RATE / CHUNK_SIZE) * PRE_WAKE_BUFFER_SEC)
         self.ring_buffer = deque(maxlen=maxlen)
         self.speech_frames = []
+
+        # Track durations while RECORDING_SPEECH
+        self.speech_duration_sec = 0.0
+        self.silence_duration_sec = 0.0
 
         # Audio Stream
         self.p = pyaudio.PyAudio()
@@ -94,6 +102,10 @@ class AudioCaptureNode(Node):
                 
                 # Transition to the RECORDING_SPEECH state to start capturing the user's speech after the wake word
                 self.state = "RECORDING_SPEECH"
+
+                # Reset timers when recording speech starts
+                self.speech_duration_sec = 0.0
+                self.silence_duration_sec = 0.0
                 
                 # Tell Manager to play the bootup sound
                 msg = Bool()
@@ -106,12 +118,30 @@ class AudioCaptureNode(Node):
             # Add the latest audio chunk to the speech frames list, which will be sent to the STT server once silence is detected
             self.speech_frames.append(audio_int16)
 
+            # Increment the recording duration by how many seconds a chunk is
+            self.speech_duration_sec += CHUNK_DURATION_SEC
+            self.silence_duration_sec += CHUNK_DURATION_SEC
+
             # Process the current audio chunk with the VAD engine to determine if the user is still speaking or if silence has been detected
             status = self.vad_engine.process_chunk(audio_int16)
+
+            # If user has stopped speaking, initiate STT request
             if status == "end":
                 self.get_logger().info("Silence detected. Shipping audio to STT server...")
                 self.send_to_stt()
-                self.state = "WAITING_FOR_STT" 
+                self.state = "WAITING_FOR_STT"
+
+            # If user has not said anything for SILENCE_TIMEOUT seconds after saying the wake word, initiate STT request to avoid infinite recording
+            elif status == "silence" and self.silence_duration_sec >= SILENCE_TIMEOUT:
+                self.get_logger().info("Silence timeout reached. Shipping audio to STT server...")
+                self.send_to_stt()
+                self.state = "WAITING_FOR_STT"
+
+            # If user has been speaking for SPEECH_TIMEOUT seconds without stopping, initiate STT request to avoid infinite recording
+            elif self.speech_duration_sec >= SPEECH_TIMEOUT:
+                self.get_logger().info("Speech timeout reached. Shipping audio to STT server...")
+                self.send_to_stt()
+                self.state = "WAITING_FOR_STT"
 
         # If the node is waiting for the STT server to respond, do nothing with the audio data but keep draining the buffer to prevent hardware crashes
         elif self.state == "WAITING_FOR_STT":
