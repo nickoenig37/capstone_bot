@@ -1,0 +1,4 @@
+- Run `sudo /opt/nvidia/jetson-io/jetson-io.py` and enable `I2S2`, and reboot
+- Run `amixer -c APE cset name='ADMAIF1 Mux' 'I2S2'`
+- Run `arecord -D hw:APE,0 -c 2 -r 48000 -f S32_LE -d 3 test_audio.wav` to record a 3 second audio file
+- Run `aplay test_audio.wav` to hear it from the nano's speakers. Or use the VScode UI and click play on the file to hear it from your laptop
