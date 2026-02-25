@@ -47,15 +47,16 @@ class LLMNode(Node):
 
         self.get_logger().info(f"Thinking about: '{user_text}'")
         
-        # Call the LLM to generate a response. This is blocking until the response is received
-        response_text = self.llm.generate_response(user_text)
+        # Call the LLM to generate a response. Stream sentences as they arrive
+        for sentence in self.llm.generate_response(user_text):
+            out_msg = String()
+            out_msg.data = sentence
+            self.response_publisher.publish(out_msg)
         
-        # Log and publish the generated response
-        self.get_logger().info(f"Generated: '{response_text}'")
-        
-        out_msg = String()
-        out_msg.data = response_text
-        self.response_publisher.publish(out_msg)
+        # Notify other nodes that response is finished with an <EOF> string
+        end_msg = String()
+        end_msg.data = "<EOF>"
+        self.response_publisher.publish(end_msg)
 
 def main(args=None):
     rclpy.init(args=args)

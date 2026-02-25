@@ -1,5 +1,6 @@
 import requests
 import time
+import json
 
 OLLAMA_URL = "http://localhost:11434/api/chat"       # Points to the Ollama API on the SSH machine
 MODEL = "llama3.2"                                   # The default model to use from Ollama
@@ -35,35 +36,60 @@ class LLM:
         payload = {
             "model": MODEL,
             "messages": self.history,
-            "stream": False
+            "stream": True
         }
         
         start_time = time.time()
+        full_response = ""
+        sentence_buffer = ""
+        terminators = {'.', '!', '?', '\n'}
         
         try:
             print(f"Initiating request (Sending {len(self.history)} messages)...")
 
-            # Send the POST request to the Ollama API on the remote machine. This will block until a response is received
-            response = requests.post(OLLAMA_URL, json=payload, timeout=30)
+            # Send the POST request to the Ollama API on the remote machine. This will block until the full response is received
+            response = requests.post(OLLAMA_URL, json=payload, stream=True, timeout=10)
             response.raise_for_status()
+
+            # Iterate through the incoming stream
+            for line in response.iter_lines():
+                if line:
+                    # Extract the token for the current JSON stream chunk
+                    data = json.loads(line)
+                    token = data.get('message', {}).get('content', '')
+                    
+                    # Add token to the current sentence and return the token for now if it has a terminator
+                    if token:
+                        # Add current token to the buffer and full response
+                        sentence_buffer += token
+                        full_response += token
+                        
+                        # If the token contains a sentence terminator, yield the buffer so the caller can process it immediately
+                        if any(t in token for t in terminators):
+                            clean_sentence = sentence_buffer.strip()
+                            if clean_sentence:
+                                yield clean_sentence
+                            sentence_buffer = "" # Reset for the next sentence
             
-            # Retrieve the response from the JSON reponse object
-            data = response.json()
-            answer = data['message']['content']
-            
-            # Add response to history of conversation
-            self.history.append({"role": "assistant", "content": answer})
+            # Yield any leftover text that didn't end in punctuation
+            if sentence_buffer.strip():
+                yield sentence_buffer.strip()
+                
+            # ONLY append to history once the entire stream is finished
+            self.history.append({"role": "assistant", "content": full_response})
             
             duration = time.time() - start_time
-            print(f"Response complete. Received in {duration:.2f}s")
-            return answer.strip()
+            print(f"Stream complete. Total time: {duration:.2f}s")
 
         except requests.exceptions.ConnectionError:
-            return "Error: SSH Tunnel is down. Check the ssh tunnel."
+            yield "Error: SSH Tunnel is down. Check the ssh tunnel."
+            return
         except requests.exceptions.Timeout:
-            return "Error: Request timed out. Check the model."
+            yield "Error: Request timed out. Check the model."
+            return
         except Exception as e:
-            return f"Error: {str(e)}"
+            yield f"Error: {str(e)}"
+            return
 
     def start_new_conversation(self):
         """
@@ -92,8 +118,14 @@ def main():
                 llm.start_new_conversation()
                 continue
             
-            reply = llm.generate_response(user_input)
-            print(f"Response: {reply}\n")
+            print("Response: ", end="", flush=True)
+            
+            # LLM yields a stream of sentences that must be iterated over time as it updates
+            for chunk in llm.generate_response(user_input):
+                # Print each chunk as it arrives, separated by a space, and force terminal output
+                print(chunk, end=" ", flush=True)
+            
+            print() # Add a final newline when the robot finishes its entire thought
     except KeyboardInterrupt:
         print("\nLLM interrupted by user.")
 

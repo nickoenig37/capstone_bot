@@ -84,13 +84,14 @@ class ConversationManagerNode(Node):
         Transitions from THINKING to SPEAKING, and sends the generated text to the TTS node.
         """
         # Only accept LLM output if we are actually waiting for it
-        if self.state != ManagerState.THINKING:
+        if self.state not in [ManagerState.THINKING, ManagerState.SPEAKING]:
             return
 
-        ai_response = msg.data
-        self.get_logger().info(f"LLM response: '{ai_response}'. Switching to SPEAKING.")
-        
-        self.state = ManagerState.SPEAKING
+        # Only log the transition if it's the very first chunk
+        if self.state == ManagerState.THINKING:
+            self.get_logger().info("First chunk received of a response. Switching to SPEAKING.")
+            self.state = ManagerState.SPEAKING
+
         self.tts_pub.publish(msg)
 
     def on_tts_done(self, msg):
