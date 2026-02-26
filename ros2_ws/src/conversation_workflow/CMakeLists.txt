@@ -11,6 +11,7 @@ install(PROGRAMS
   conversation_workflow/stt_node.py
   conversation_workflow/llm_node.py
   conversation_workflow/tts_node.py
+  conversation_workflow/tool_execution_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -41,6 +42,7 @@ install(DIRECTORY
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/Transcribe.srv"
+  "action/ExecuteToolCall.action"
 )
 
 install(DIRECTORY

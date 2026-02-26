@@ -124,9 +124,9 @@ class LLM:
                             tool_calls.append(tool_call)
                             func_name = tool_call.get('function', {}).get('name')
                             func_args = tool_call.get('function', {}).get('arguments')
-
-                            # Yield the tool call directly to the console instead of executing
-                            yield f"\n[TOOL CALL RECEIVED] -> Function: {func_name} | Args: {func_args}\n"
+                            
+                            # Yield the tool call directly to the console instead of executing, specified by type "tool"
+                            yield {"type": "tool", "name": func_name, "args": func_args}
 
                     # 2. Check for standard text tokens. Add token to the current sentence and return the token for now if it has a terminator
                     token = message.get('content', '')
@@ -139,12 +139,12 @@ class LLM:
                         if any(t in token for t in terminators):
                             clean_sentence = sentence_buffer.strip()
                             if clean_sentence:
-                                yield clean_sentence
+                                yield {"type": "text", "content": clean_sentence}
                             sentence_buffer = "" # Reset for the next sentence
             
             # Yield any leftover text that didn't end in punctuation
             if sentence_buffer.strip():
-                yield sentence_buffer.strip()
+                yield {"type": "text", "content": sentence_buffer.strip()}
                 
             # ONLY append to history once the entire stream is finished
             assistant_message = {"role": "assistant", "content": full_response}
@@ -157,13 +157,13 @@ class LLM:
             print(f"Stream complete. Total time: {duration:.2f}s")
 
         except requests.exceptions.ConnectionError:
-            yield "Error: SSH Tunnel is down. Check the ssh tunnel."
+            yield {"type": "text", "content": "Error: SSH Tunnel is down. Check the ssh tunnel."}
             return
         except requests.exceptions.Timeout:
-            yield "Error: Request timed out. Check the model."
+            yield {"type": "text", "content": "Error: Request timed out. Check the model."}
             return
         except Exception as e:
-            yield f"Error: {str(e)}"
+            yield {"type": "text", "content": f"Error: {str(e)}"}
             return
 
     def start_new_conversation(self):
@@ -198,7 +198,10 @@ def main():
             # LLM yields a stream of sentences that must be iterated over time as it updates
             for chunk in llm.generate_response(user_input):
                 # Print each chunk as it arrives, separated by a space, and force terminal output
-                print(chunk, end=" ", flush=True)
+                if chunk["type"] == "text":
+                    print(chunk["content"], end=" ", flush=True)
+                elif chunk["type"] == "tool":
+                    print(f"\nTool call: {chunk['name']} with args: {chunk['args']}", end=" ", flush=True)
             
             print() # Add a final newline when the robot finishes its entire thought
     except KeyboardInterrupt:

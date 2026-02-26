@@ -1,0 +1,8 @@
+# Goal
+string tool_name
+string tool_args
+---
+# Result
+bool success
+string message
+---

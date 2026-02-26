@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import json
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
@@ -32,8 +33,9 @@ class LLMNode(Node):
             10
         )
         
-        # Publish LLM responses to /waddle/llm_output of type String
+        # Publish LLM responses to /waddle/llm_output of type String, and for incoming tool calls
         self.response_publisher = self.create_publisher(String, '/waddle/llm_output', 10)
+        self.tool_publisher = self.create_publisher(String, '/waddle/pending_tool', 10)
         
         self.get_logger().info("LLM Node Ready. Connected to Ollama.")
 
@@ -46,17 +48,33 @@ class LLMNode(Node):
             return
 
         self.get_logger().info(f"Thinking about: '{user_text}'")
-        
-        # Call the LLM to generate a response. Stream sentences as they arrive
-        for sentence in self.llm.generate_response(user_text):
-            out_msg = String()
-            out_msg.data = sentence
-            self.response_publisher.publish(out_msg)
-        
+        pending_tool = None
+
+        # Call the LLM to generate a response, and process the streamed responses as they arrive
+        for chunk in self.llm.generate_response(user_text):
+            if isinstance(chunk, dict):
+                if chunk["type"] == "text":
+                    out_msg = String()
+                    out_msg.data = chunk["content"]
+                    self.response_publisher.publish(out_msg)
+                elif chunk["type"] == "tool":
+                    pending_tool = chunk
+            else:
+                # Handle error strings yielded by the exception block in LLM.py
+                out_msg = String()
+                out_msg.data = chunk
+                self.response_publisher.publish(out_msg)
+
         # Notify other nodes that response is finished with an <EOF> string
         end_msg = String()
         end_msg.data = "<EOF>"
         self.response_publisher.publish(end_msg)
+
+        # If a tool was triggered, send it to the manager to queue it
+        if pending_tool:
+            tool_msg = String()
+            tool_msg.data = json.dumps(pending_tool)
+            self.tool_publisher.publish(tool_msg)
 
 def main(args=None):
     rclpy.init(args=args)

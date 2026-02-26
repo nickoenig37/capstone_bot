@@ -1,27 +1,32 @@
 #!/usr/bin/env python3
 
+import json
 import os
 import random
 import subprocess
 from enum import Enum, auto
 import rclpy
 from rclpy.node import Node
+from rclpy.action import ActionClient
 from std_msgs.msg import Bool, String
 from ament_index_python import get_package_share_directory
+
+from conversation_workflow.action import ExecuteToolCall
 
 class ManagerState(Enum):
     IDLE = auto()
     LISTENING = auto()
     THINKING = auto()
     SPEAKING = auto()
+    EXECUTING_ACTION = auto()
     WAITING_FOR_FOLLOW_UP = auto()
 
 class ConversationManagerNode(Node):
     def __init__(self):
         super().__init__('conversation_manager_node')
-        
         self.get_logger().info("--- Initializing Conversation Manager ---")
         self.state = ManagerState.IDLE
+        self.pending_tool_call = None
 
         # --- Load bootup sounds to play when the wake word is detected ---
         try:
@@ -41,10 +46,13 @@ class ConversationManagerNode(Node):
         self.create_subscription(String, '/waddle/llm_output', self.on_llm_reply, 10)               # LLM Output: When the LLM has generated a response and the robot should speak it
         self.create_subscription(Bool, '/waddle/speech_done', self.on_tts_done, 10)                 # TTS Done: When TTS has finished speaking and the robot can return to idle
         self.create_subscription(Bool, '/waddle/follow_up_timeout', self.on_follow_up_timeout, 10)  # Follow-up Timeout: When the user does not speak within the follow-up timeout window and the robot should reset to idle
+        self.create_subscription(String, '/waddle/pending_tool', self.on_pending_tool_call, 10)     # Pending Tool: When the LLM has triggered a tool that the manager must start execution
 
         # --- Define the outputs, the publishers/services that the Manager uses ---
         self.llm_pub = self.create_publisher(String, '/waddle/llm_input', 10)                       # LLM Input: To send text that the human said to the LLM node
         self.tts_pub = self.create_publisher(String, '/waddle/speak', 10)                           # TTS Input: To send generated text from the LLM to the TTS node
+        self.ready_pub = self.create_publisher(Bool, '/waddle/ready_for_follow_up', 10)             # Ready for Follow-up: To signal to the audio node to listen for follow up
+        self.tool_client = ActionClient(self, ExecuteToolCall, 'execute_tool_call')                 # Tool Execution: To send tool calls to the execution node
 
         self.get_logger().info("Manager Ready. State: IDLE")
 
@@ -94,14 +102,33 @@ class ConversationManagerNode(Node):
 
         self.tts_pub.publish(msg)
 
+    def on_pending_tool_call(self, msg):
+        """
+        Stores the tool call to be executed after speech completes.
+        """
+        self.pending_tool_call = json.loads(msg.data)
+        self.get_logger().info(f"Queued tool call: {self.pending_tool_call['name']}")
+
     def on_tts_done(self, msg):
         """
         Triggers when the TTS node has finished speaking.
         Transitions from SPEAKING to IDLE, and resets the state to be ready for the next interaction.
         """
         if self.state == ManagerState.SPEAKING:
+            # If there was a tool call associated with the LLM response, execute it right after tts is done
+            if self.pending_tool_call:
+                self.state = ManagerState.EXECUTING_ACTION
+                self.send_tool_call(self.pending_tool_call)
+                self.pending_tool_call = None 
+                return
+
             self.get_logger().info("Interaction Complete. Returning to Waiting for explicit follow-up or timeout.")
             self.state = ManagerState.WAITING_FOR_FOLLOW_UP
+
+            # Broadcast to the audio node that it can start listening
+            ready_msg = Bool()
+            ready_msg.data = True
+            self.ready_pub.publish(ready_msg)
 
     def on_follow_up_timeout(self, msg):
         """
@@ -110,6 +137,54 @@ class ConversationManagerNode(Node):
         if self.state == ManagerState.WAITING_FOR_FOLLOW_UP and msg.data == True:
             self.get_logger().info("Received timeout signal from audio node. Returning to IDLE.")
             self.state = ManagerState.IDLE
+
+    def send_tool_call(self, tool_data):
+        """
+        Sends the requested tool to the execution node.
+        """
+        if not self.tool_client.wait_for_server(timeout_sec=2.0):
+            self.get_logger().error("Tool execution server not available!")
+            self.state = ManagerState.WAITING_FOR_FOLLOW_UP
+            return
+
+        # Send the tool call as a goal to the ExecuteToolCall action server
+        goal_msg = ExecuteToolCall.Goal()
+        goal_msg.tool_name = tool_data.get("name")
+        goal_msg.tool_args = json.dumps(tool_data.get("args", {}))
+
+        self.get_logger().info(f"Sending goal to Action Server: {goal_msg.tool_name}")
+        
+        # Set up callbacks for goal response and result
+        self._send_goal_future = self.tool_client.send_goal_async(goal_msg)
+        self._send_goal_future.add_done_callback(self.goal_response_callback)
+
+    def goal_response_callback(self, future):
+        """
+        Checks if the action node accepted the goal.
+        """
+        goal_handle = future.result()
+        if not goal_handle.accepted:
+            self.get_logger().error("Tool goal rejected by server.")
+            self.state = ManagerState.WAITING_FOR_FOLLOW_UP
+            return
+
+        self._get_result_future = goal_handle.get_result_async()
+        self._get_result_future.add_done_callback(self.get_result_callback)
+
+    def get_result_callback(self, future):
+        """
+        Fires when the action node finishes the requested action.
+        """
+        result = future.result().result
+        self.get_logger().info(f"Action Finished: {result.message}")
+        
+        # Action is done. Go back to waiting for follow-up or timeout, allowing the user to continue the conversation or end it.
+        self.state = ManagerState.WAITING_FOR_FOLLOW_UP
+
+        # Broadcast to the audio node that it can start listening
+        ready_msg = Bool()
+        ready_msg.data = True
+        self.ready_pub.publish(ready_msg)
 
 def main(args=None):
     rclpy.init(args=args)

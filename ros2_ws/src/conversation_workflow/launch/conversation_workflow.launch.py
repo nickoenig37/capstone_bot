@@ -29,6 +29,12 @@ def generate_launch_description():
         ),
         Node(
             package='conversation_workflow',
+            executable='tool_execution_node.py',
+            name='tool_execution_node',
+            output='screen'
+        ),
+        Node(
+            package='conversation_workflow',
             executable='conversation_manager_node.py',
             name='conversation_manager_node',
             output='screen'
