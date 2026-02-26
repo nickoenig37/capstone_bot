@@ -3,7 +3,7 @@ import time
 import json
 
 OLLAMA_URL = "http://localhost:11434/api/chat"       # Points to the Ollama API on the SSH machine
-MODEL = "llama3.2"                                   # The default model to use from Ollama
+MODEL = "qwen2.5:32b"                                # The default model to use from Ollama
 MAX_MEMORY_CONTEXT = 100                             # Max number of messages to keep in memory (excluding system prompt)
 
 SYSTEM_PROMPT = """You are Waddle, a friendly and comforting bipedal social robot. You are designed to be a companion for younger patients in hospitals, helping to alleviate loneliness, anxiety, and depression.
@@ -20,6 +20,13 @@ CRITICAL TTS CONSTRAINTS (YOU MUST OBEY THESE OR THE SYSTEM WILL CRASH):
 3. BE CONCISE: Keep every response strictly under 2 or 3 short sentences so the child does not have to listen to a long monologue.
 4. BE CONVERSATIONAL: Speak casually and naturally. Use contractions (e.g., "I'm", "can't").
 5. NUMBERS: Spell out numbers if they are complex so they are spoken correctly (e.g., say "three point one four" instead of "3.14").
+
+The system is also able to do the following actions: End conversation, play a song, do an emote
+If the user wants you to trigger one of these actions, follow these rules for you response:
+- Respond with a short sentence accepting the request and responding with anything relevant to the reason for the request
+- Do not provide specific details to what the response of the request will be like, as the system will handle that, not you. Ex. if the user says "Can you play a song for me?", do not respond with what kind of song it is or any details about the song.
+- Do not ask the user for more information about the request, as the system will handle that, not you. Just provide an agreement.
+- Provide the tool call at the end of your response in the following format so the system can parse it correctly.
 """
 
 class LLM:
@@ -51,13 +58,51 @@ class LLM:
         payload = {
             "model": MODEL,
             "messages": self.history,
-            "stream": True
+            "stream": True,
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "play_song",
+                        "description": "Play a song for the child.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {}
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "run_emote",
+                        "description": "Run an emote for the child.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {}
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "exit_conversation",
+                        "description": "End the conversation.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {}
+                        }
+                    }
+                }
+            ]
         }
         
         start_time = time.time()
         full_response = ""
         sentence_buffer = ""
         terminators = {'.', '!', '?', '\n'}
+
+        # Collect any tool calls to execute and append to history
+        tool_calls = []
         
         try:
             print(f"Initiating request (Sending {len(self.history)} messages)...")
@@ -69,11 +114,22 @@ class LLM:
             # Iterate through the incoming stream
             for line in response.iter_lines():
                 if line:
-                    # Extract the token for the current JSON stream chunk
+                    # Extract the message for the current JSON stream chunk
                     data = json.loads(line)
-                    token = data.get('message', {}).get('content', '')
+                    message = data.get('message', {})
                     
-                    # Add token to the current sentence and return the token for now if it has a terminator
+                    # 1. Check for tool call, which is a function to call that the LLM triggers
+                    if 'tool_calls' in message:
+                        for tool_call in message['tool_calls']:
+                            tool_calls.append(tool_call)
+                            func_name = tool_call.get('function', {}).get('name')
+                            func_args = tool_call.get('function', {}).get('arguments')
+
+                            # Yield the tool call directly to the console instead of executing
+                            yield f"\n[TOOL CALL RECEIVED] -> Function: {func_name} | Args: {func_args}\n"
+
+                    # 2. Check for standard text tokens. Add token to the current sentence and return the token for now if it has a terminator
+                    token = message.get('content', '')
                     if token:
                         # Add current token to the buffer and full response
                         sentence_buffer += token
@@ -91,7 +147,11 @@ class LLM:
                 yield sentence_buffer.strip()
                 
             # ONLY append to history once the entire stream is finished
-            self.history.append({"role": "assistant", "content": full_response})
+            assistant_message = {"role": "assistant", "content": full_response}
+            if tool_calls:
+                assistant_message["tool_calls"] = tool_calls
+            
+            self.history.append(assistant_message)
             
             duration = time.time() - start_time
             print(f"Stream complete. Total time: {duration:.2f}s")
