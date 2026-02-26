@@ -51,6 +51,7 @@ class ConversationManagerNode(Node):
         # --- Define the outputs, the publishers/services that the Manager uses ---
         self.llm_pub = self.create_publisher(String, '/waddle/llm_input', 10)                       # LLM Input: To send text that the human said to the LLM node
         self.tts_pub = self.create_publisher(String, '/waddle/speak', 10)                           # TTS Input: To send generated text from the LLM to the TTS node
+        self.end_pub = self.create_publisher(Bool, '/waddle/end_conversation', 10)                  # End Conversation: To signal to the audio node to listen for the wake word
         self.ready_pub = self.create_publisher(Bool, '/waddle/ready_for_follow_up', 10)             # Ready for Follow-up: To signal to the audio node to listen for follow up
         self.tool_client = ActionClient(self, ExecuteToolCall, 'execute_tool_call')                 # Tool Execution: To send tool calls to the execution node
 
@@ -117,6 +118,21 @@ class ConversationManagerNode(Node):
         if self.state == ManagerState.SPEAKING:
             # If there was a tool call associated with the LLM response, execute it right after tts is done
             if self.pending_tool_call:
+                tool_name = self.pending_tool_call.get("name")
+                
+                # Intercept the exit command locally
+                if tool_name == "exit_conversation":
+                    self.get_logger().info("Exit command received. Terminating conversation.")
+                    self.state = ManagerState.IDLE
+                    self.pending_tool_call = None
+                    
+                    # Command the audio node to drop everything and listen for the wake word
+                    end_msg = Bool()
+                    end_msg.data = True
+                    self.end_pub.publish(end_msg)
+                    return
+
+                # Otherwise, it's another action. Send it to the Action Server.
                 self.state = ManagerState.EXECUTING_ACTION
                 self.send_tool_call(self.pending_tool_call)
                 self.pending_tool_call = None 

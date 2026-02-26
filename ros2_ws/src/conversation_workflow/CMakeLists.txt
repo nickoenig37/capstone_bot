@@ -36,7 +36,7 @@ install(FILES
 )
 
 install(DIRECTORY
-  conversation_workflow/assets/bootup_sounds
+  conversation_workflow/assets/
   DESTINATION share/${PROJECT_NAME}/assets
 )
 

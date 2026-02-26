@@ -82,6 +82,7 @@ class AudioCaptureNode(Node):
         self.stt_client = self.create_client(Transcribe, 'transcribe_audio')
         self.timeout_pub = self.create_publisher(Bool, '/waddle/follow_up_timeout', 10)
         self.ready_sub = self.create_subscription(Bool, '/waddle/ready_for_follow_up', self.ready_callback, 10)
+        self.end_sub = self.create_subscription(Bool, '/waddle/end_conversation', self.end_callback, 10)
 
         # Read the mic fast enough to prevent ALSA buffer overflows
         self.create_timer(0.01, self.audio_callback)
@@ -243,6 +244,14 @@ class AudioCaptureNode(Node):
             self.ring_buffer.clear()
             self.speech_frames.clear()
             self.get_logger().info("System ready. Listening for follow-up (10s timeout)...")
+
+    def end_callback(self, msg):
+        """
+        Called when the Manager node explicitly terminates the conversation workflow.
+        """
+        if msg.data == True:
+            self.get_logger().info("Conversation terminated by system. Returning to wake word.")
+            self.reset_to_idle()
 
     def reset_to_idle(self):
         """
