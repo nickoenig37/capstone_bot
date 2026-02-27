@@ -18,3 +18,8 @@ onnxruntime-gpu --extra-index-url https://pypi.jetson-ai-lab.io/jp6/cu126
 
 # Converstaion Workflow
 faster-whisper
+
+# Person Tracking
+ultralytics
+opencv-python
+cv_bridge

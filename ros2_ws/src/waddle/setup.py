@@ -14,7 +14,7 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='waddle',
-    maintainer_email='luai.hawa@gmail.com',
+    maintainer_email='nic.koenig37@gmail.com',
     description='TODO: Package description',
     license='Apache-2.0',
     extras_require={

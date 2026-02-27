@@ -1,0 +1,28 @@
+# -------------------------------------------------------
+# Person Tracking Node – Default Parameters
+# -------------------------------------------------------
+person_tracking_node:
+  ros__parameters:
+    # Camera
+    camera_index: 0            # /dev/video<N>  (use `v4l2-ctl --list-devices`)
+    frame_width: 640
+    frame_height: 480
+
+    # Model
+    model_path: "yolov8n-pose.pt"   # auto-downloads on first run
+    device: ""                       # "" = auto, "cpu", "0" for CUDA GPU 0
+
+    # Detection
+    confidence_threshold: 0.5
+    keypoint_confidence_threshold: 0.5
+
+    # Tracking
+    iou_threshold: 0.3         # min IoU to keep the same target across frames
+    lost_timeout: 1.0          # seconds before giving up on a lost target
+
+    # Timing
+    timer_period: 0.033        # ~30 FPS capture/inference loop
+
+    # Debug
+    publish_annotated_image: true   # publishes to ~/annotated_image topic
+    show_display_window: false      # opens a local cv2.imshow window on the display
