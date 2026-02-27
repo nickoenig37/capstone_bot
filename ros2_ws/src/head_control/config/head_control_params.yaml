@@ -1,0 +1,53 @@
+# -------------------------------------------------------
+# Head Control – Default Parameters
+# -------------------------------------------------------
+
+# -------------------------------------------------------
+# Head Controller Node  (PID visual servoing)
+# -------------------------------------------------------
+head_controller_node:
+  ros__parameters:
+    # -- PID gains for yaw (horizontal) --
+    #    Start with P‑only (Ki=0, Kd=0) and tune up.
+    yaw_kp: 1.0
+    yaw_ki: 0.0
+    yaw_kd: 0.05
+    yaw_max_velocity: 1.0 #or try 1.5      # rad/s  (clamp on PID output)
+
+    # -- PID gains for pitch (vertical) --
+    pitch_kp: 0.8
+    pitch_ki: 0.0
+    pitch_kd: 0.05
+    pitch_max_velocity: 1.0    # rad/s
+
+    # -- Behaviour --
+    control_rate: 30.0              # Hz — should match person_tracking rate
+    deadzone: 0.05                  # ignore |offset| below this to prevent jitter
+    return_to_center_speed: 0.25    # rad/s — how fast head returns to neutral when idle
+    manual_override_timeout: 0.5    # seconds of no manual input before auto‑tracking resumes
+
+    # -- Joint limits (radians) --
+    #    Conservative defaults matching the Xbox controller ranges.
+    #    Increase carefully after confirming servo directions.
+    yaw_min: -0.5       # ≈ -29°
+    yaw_max:  0.5       # ≈  29°
+    pitch_min: -0.34    # ≈ -20°
+    pitch_max:  1.1     # ≈  63°
+
+    # -- Sign inversion --
+    #    If the head moves the WRONG direction, flip these.
+    #    invert_yaw: true  means a positive pixel error produces negative yaw
+    invert_yaw: true
+    invert_pitch: false
+
+# -------------------------------------------------------
+# Servo Interface Node  (pypot ↔ Feetech STS3215)
+# -------------------------------------------------------
+servo_interface_node:
+  ros__parameters:
+    serial_port: "/dev/ttyACM0"
+    baudrate: 1000000
+    servo_acceleration: 50     # ramp‑up softness (same as set_servo_positions.py)
+    servo_goal_speed: 1000     # movement speed   (same as set_servo_positions.py)
+    servo_kp: 32               # on‑servo P coefficient
+    feedback_rate: 20.0        # Hz — how often to read back actual positions
