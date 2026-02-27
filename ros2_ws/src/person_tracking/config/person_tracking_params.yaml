@@ -4,7 +4,7 @@
 person_tracking_node:
   ros__parameters:
     # Camera
-    camera_index: 0            # /dev/video<N>  (use `v4l2-ctl --list-devices`)
+    camera_index: 0            # /dev/video<N>  (use `v4l2-ctl --list-devices` to check)
     frame_width: 640
     frame_height: 480
 
@@ -13,11 +13,11 @@ person_tracking_node:
     device: ""                       # "" = auto, "cpu", "0" for CUDA GPU 0
 
     # Detection
-    confidence_threshold: 0.5
-    keypoint_confidence_threshold: 0.5
+    confidence_threshold: 0.5  # Minimum Confidence for detection
+    keypoint_confidence_threshold: 0.5 # Minimum Keypoint Confidence for face landmarks
 
     # Tracking
-    iou_threshold: 0.3         # min IoU to keep the same target across frames
+    iou_threshold: 0.3         # min IoU (Intersection over union) to keep the same target across frames
     lost_timeout: 1.0          # seconds before giving up on a lost target
 
     # Timing
