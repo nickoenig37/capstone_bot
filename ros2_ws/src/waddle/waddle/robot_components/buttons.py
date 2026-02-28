@@ -37,8 +37,10 @@ class Buttons:
         self.RB = Button()
         self.dpad_up = Button()
         self.dpad_down = Button()
+        self.dpad_left = Button()
+        self.dpad_right = Button()
 
-    def update(self, A, B, X, Y, LB, RB, dpad_up, dpad_down):
+    def update(self, A, B, X, Y, LB, RB, dpad_up, dpad_down, dpad_left, dpad_right):
         self.A.update(A)
         self.B.update(B)
         self.X.update(X)
@@ -47,6 +49,8 @@ class Buttons:
         self.RB.update(RB)
         self.dpad_up.update(dpad_up)
         self.dpad_down.update(dpad_down)
+        self.dpad_left.update(dpad_left)
+        self.dpad_right.update(dpad_right)
 
 
 if __name__ == "__main__":
@@ -78,8 +82,10 @@ if __name__ == "__main__":
             RB_pressed,
             up_down == 1,
             up_down == -1,
+            dpad_left == -1,
+            dpad_right == 1
         )
 
-        print(buttons.dpad_up.triggered, buttons.dpad_up.is_pressed, buttons.dpad_down.triggered, buttons.dpad_down.is_pressed)
+        print(buttons.dpad_up.triggered, buttons.dpad_up.is_pressed, buttons.dpad_down.triggered, buttons.dpad_down.is_pressed, buttons.dpad_left.triggered, buttons.dpad_left.is_pressed, buttons.dpad_right.triggered, buttons.dpad_right.is_pressed)
 
         time.sleep(0.05)

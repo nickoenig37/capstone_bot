@@ -215,14 +215,18 @@ class RLWalk:
                             f"Phase frequency factor offset {round(self.phase_frequency_factor_offset, 3)}"
                         )
 
+                    if self.buttons.dpad_right.triggered:
+                        if self.duck_config.projector:
+                            self.projector.switch()
+
                     if self.buttons.LB.is_pressed:
                         self.phase_frequency_factor = 1.3
                     else:
                         self.phase_frequency_factor = 1.0
 
                     if self.buttons.X.triggered:
-                        if self.duck_config.projector:
-                            self.projector.switch()
+                        print("x triggered")
+                        pass
 
                     if self.buttons.B.triggered:
                         if self.duck_config.speaker:

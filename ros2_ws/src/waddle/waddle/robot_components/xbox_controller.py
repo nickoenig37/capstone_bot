@@ -150,6 +150,7 @@ class XBoxController:
             #     if self.p1.get_button(i):
             #         print(f"Button {i} pressed")
 
+        left_right = self.p1.get_hat(0)[0]
         up_down = self.p1.get_hat(0)[1]
         pygame.event.pump()  # process event queue
 
@@ -164,6 +165,7 @@ class XBoxController:
             left_trigger,
             right_trigger,
             up_down,
+            left_right
         )
 
     def get_last_command(self):
@@ -174,6 +176,7 @@ class XBoxController:
         LB_pressed = False
         RB_pressed = False
         up_down = 0
+        left_right = 0
         try:
             (
                 self.last_commands,
@@ -186,6 +189,7 @@ class XBoxController:
                 self.last_left_trigger,
                 self.last_right_trigger,
                 up_down,
+                left_right,
             ) = self.cmd_queue.get(
                 False
             )  # non blocking
@@ -201,6 +205,8 @@ class XBoxController:
             RB_pressed,
             up_down == 1,
             up_down == -1,
+            left_right == -1,
+            left_right == 1
         )
 
         return (
