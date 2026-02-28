@@ -1,0 +1,61 @@
+THESE ARE DIFFERENT OFFSETS FOR THE HIP TO TEST WHEN WALKING
+
+# SLANTED UP
+# left hip pitch -> -0.7710864635310947
+# right hip pitch -> 0.7710864635310947
+# "joints_offsets": {
+#     "left_hip_yaw": 0.0,
+#     "left_hip_roll": 0.0,
+#     "left_hip_pitch": -0.1410864635310947,
+#     "left_knee": 0,
+#     "left_ankle": 0,
+#     "neck_pitch": 0.0,
+#     "head_pitch": 0.0,
+#     "head_yaw": 0.0,
+#     "head_roll": 0.00,
+#     "right_hip_yaw": 0.0,
+#     "right_hip_roll": 0.0,
+#     "right_hip_pitch": 0.1360864635310947,
+#     "right_knee": 0,
+#     "right_ankle": 0
+# }
+
+# STRAIGHTENED
+# left hip pitch -> -0.6712536303170192
+# right hip pitch -> 0.7525859734599548
+# "joints_offsets": {
+#     "left_hip_yaw": 0.0,
+#     "left_hip_roll": 0.0,
+#     "left_hip_pitch": -0.04125363031701921,
+#     "left_knee": 0,
+#     "left_ankle": 0,
+#     "neck_pitch": 0.0,
+#     "head_pitch": 0.0,
+#     "head_yaw": 0.0,
+#     "head_roll": 0.00,
+#     "right_hip_yaw": 0.0,
+#     "right_hip_roll": 0.0,
+#     "right_hip_pitch": 0.11758597345995479,
+#     "right_knee": 0,
+#     "right_ankle": 0
+# }
+
+# A BIT SLANTED UP
+# left hip pitch -> -0.7218681786248546
+# right hip pitch -> 0.7695156672043
+# "joints_offsets": {
+#     "left_hip_yaw": 0.0,
+#     "left_hip_roll": 0.0,
+#     "left_hip_pitch": -0.0918681786248546,
+#     "left_knee": 0,
+#     "left_ankle": 0,
+#     "neck_pitch": 0.0,
+#     "head_pitch": 0.0,
+#     "head_yaw": 0.0,
+#     "head_roll": 0.00,
+#     "right_hip_yaw": 0.0,
+#     "right_hip_roll": 0.0,
+#     "right_hip_pitch": 0.13451566720430002,
+#     "right_knee": 0,
+#     "right_ankle": 0
+# }

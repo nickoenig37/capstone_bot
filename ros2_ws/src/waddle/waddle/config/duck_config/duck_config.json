@@ -12,18 +12,18 @@
     },
     "joints_offsets": {
         "left_hip_yaw": 0.0,
-        "left_hip_roll": -0.077,
-        "left_hip_pitch": 0.147,
-        "left_knee": 0.0,
-        "left_ankle": 0.0,
+        "left_hip_roll": 0.0,
+        "left_hip_pitch": -0.1410864635310947,
+        "left_knee": 0,
+        "left_ankle": 0,
         "neck_pitch": 0.0,
         "head_pitch": 0.0,
         "head_yaw": 0.0,
         "head_roll": 0.00,
         "right_hip_yaw": 0.0,
         "right_hip_roll": 0.0,
-        "right_hip_pitch": 0.0,
-        "right_knee": 0.0,
-        "right_ankle": 0.0
+        "right_hip_pitch": 0.1360864635310947,
+        "right_knee": 0,
+        "right_ankle": 0
     }
 }
