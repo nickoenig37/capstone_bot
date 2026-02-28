@@ -1,6 +1,6 @@
 # Head Control — Waddle Robot
 
-ROS 2 package that drives the robot's head servos so it **makes eye contact** with the person detected by `person_tracking`. Uses PID visual servoing and talks to the Feetech STS3215 bus servos via [pypot](https://github.com/pollen-robotics/pypot).
+ROS 2 package that drives the robot's head servos so it **makes eye contact** with the person detected by `person_tracking`. Uses PID visual servoing and talks to the Feetech STS3215 bus servos via [rustypot](https://github.com/pollen-robotics/rustypot) — the same library used by `rustypot_position_hwi.py` and `walk.py`.
 
 ## Architecture
 
@@ -17,7 +17,7 @@ ROS 2 package that drives the robot's head servos so it **makes eye contact** wi
                          /head/manual_command                         ▼
   Xbox controller  ───────────────────────────► ┌───────────────────────────────┐
    (or any source)                              │     servo_interface_node      │
-                                                │   (pypot ↔ STS3215 bus)      │
+                                                │  (rustypot ↔ STS3215 bus)    │
                                                 └───────────────────────────────┘
                                                         │           ▲
                                                    write pos    read pos
@@ -46,7 +46,7 @@ PID visual servoing controller. Converts the normalised head offset from `person
 
 ### `servo_interface_node`
 
-Low-level hardware driver. Receives joint commands in **radians**, converts to **degrees**, clamps to mechanical limits, and writes to the Feetech servo bus. Also reads back actual positions at `feedback_rate` Hz.
+Low-level hardware driver. Receives joint commands in **radians**, clamps to mechanical limits, and writes to the Feetech servo bus via `rustypot`. Since rustypot works natively in **radians** (same as `rustypot_position_hwi.py`), no degree/raw-unit conversion is needed. Also reads back actual positions at `feedback_rate` Hz.
 
 ## Hardware — Head Servo Map
 Taken from the Xbox Controller values- limits slightly different from `waddle.urdf`
@@ -112,16 +112,15 @@ See [`config/head_control_params.yaml`](config/head_control_params.yaml) for the
 |-----------|---------|-------------|
 | `serial_port` | `/dev/ttyACM0` | Feetech serial device |
 | `baudrate` | `1000000` | Serial baud rate |
-| `servo_acceleration` | `50` | Ramp-up acceleration |
-| `servo_goal_speed` | `1000` | Servo movement speed |
-| `servo_kp` | `32` | P coefficient written to servo EEPROM |
+| `servo_kp` | `32` | P gain (same default as `rustypot_position_hwi.py`) |
+| `servo_kd` | `0` | D gain (same default as `rustypot_position_hwi.py`) |
 | `feedback_rate` | `20.0` | Position read-back rate (Hz) |
 
 ## Quick Start
 
 ```bash
-# 1. Make sure pypot is installed
-pip install pypot
+# 1. rustypot should already be installed (same dependency as walk.py)
+#    If not: pip install rustypot
 
 # 2. Build
 cd ~/capstone_bot/ros2_ws

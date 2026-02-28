@@ -17,8 +17,10 @@ person_tracking_node:
     keypoint_confidence_threshold: 0.5 # Minimum Keypoint Confidence for face landmarks
 
     # Tracking
-    iou_threshold: 0.3         # min IoU (Intersection over union) to keep the same target across frames
+    iou_threshold: 0.2         # min IoU to keep the same target (lowered for camera-on-head motion)
     lost_timeout: 1.0          # seconds before giving up on a lost target
+    area_match_tolerance: 0.5  # fallback: accept area within ±50% of target when IoU fails
+    closest_switch_ratio: 1.5  # switch target if another person's bbox area > current * this
 
     # Timing
     timer_period: 0.033        # ~30 FPS capture/inference loop

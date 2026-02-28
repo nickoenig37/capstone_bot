@@ -119,6 +119,7 @@ class HeadControllerNode(Node):
         self.declare_parameter('deadzone', 0.05)                # ignore |error| < this
         self.declare_parameter('return_to_center_speed', 0.25)  # rad/s when idle
         self.declare_parameter('manual_override_timeout', 0.5)  # seconds
+        self.declare_parameter('hold_timeout', 2.0)             # seconds to hold position after losing target
 
         # ---- Parameters: joint limits (radians) ----
         #   Conservative defaults taken from the Xbox controller ranges.
@@ -147,6 +148,7 @@ class HeadControllerNode(Node):
         self.deadzone = self.get_parameter('deadzone').value
         self.return_speed = self.get_parameter('return_to_center_speed').value
         self.manual_timeout = self.get_parameter('manual_override_timeout').value
+        self.hold_timeout = self.get_parameter('hold_timeout').value
 
         self.yaw_limits = (
             self.get_parameter('yaw_min').value,
@@ -173,6 +175,7 @@ class HeadControllerNode(Node):
         self.manual_override: bool = False
         self.last_manual_time: float = 0.0
         self.last_offset = Point()         # most recent head_offset
+        self.last_tracking_time: float = 0.0  # monotonic time of last active tracking
 
         # ---- Subscribers ----
         self.create_subscription(
@@ -269,7 +272,11 @@ class HeadControllerNode(Node):
             # Position already set by _manual_command_cb
         elif self.tracking_active:
             mode = 'tracking'
+            self.last_tracking_time = time.monotonic()
             self._run_tracking_pid(dt)
+        elif time.monotonic() - self.last_tracking_time < self.hold_timeout:
+            mode = 'hold'
+            # Hold current position — do not move
         else:
             mode = 'idle'
             self._return_to_center(dt)

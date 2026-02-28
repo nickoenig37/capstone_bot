@@ -100,6 +100,12 @@ class PersonTrackingNode(Node):
         self.show_window = self.get_parameter('show_display_window').value
         self.device = self.get_parameter('device').value
 
+        # ---- Tracking robustness parameters ----
+        self.declare_parameter('area_match_tolerance', 0.5)
+        self.declare_parameter('closest_switch_ratio', 1.5)
+        self.area_match_tolerance = self.get_parameter('area_match_tolerance').value
+        self.closest_switch_ratio = self.get_parameter('closest_switch_ratio').value
+
         # ---- Load YOLO model ----
         self.get_logger().info(f'Loading YOLOv8 Pose model: {model_path}')
         self.model = YOLO(model_path)
@@ -129,10 +135,13 @@ class PersonTrackingNode(Node):
             String, '~/state', 10)
         self.annotated_image_pub = self.create_publisher(
             Image, '~/annotated_image', 10)
+        self.face_visible_pub = self.create_publisher(
+            Bool, '~/face_visible', 10)
 
         # ---- Tracking state ----
         self.state = TrackingState.SEARCHING
         self.target_bbox: np.ndarray | None = None   # [x1, y1, x2, y2]
+        self.target_area: float = 0.0                 # bbox area for fallback matching
         self.lost_timer = 0.0
 
         # ---- Start processing loop ----
@@ -162,19 +171,23 @@ class PersonTrackingNode(Node):
             self._handle_no_detections(frame)
             return
 
-        # --- State machine ---
+        # --- State machine (each method returns the matched detection) ---
+        matched_det = None
         if self.state == TrackingState.SEARCHING:
-            self._select_closest_person(detections)
+            matched_det = self._select_closest_person(detections)
         elif self.state == TrackingState.TRACKING:
-            self._update_tracking(detections)
+            matched_det = self._update_tracking(detections)
         elif self.state == TrackingState.LOST:
-            self._handle_lost_state(detections)
+            matched_det = self._handle_lost_state(detections)
 
         # --- Publish attention offset when tracking ---
-        if self.state == TrackingState.TRACKING and self.target_bbox is not None:
-            target_det = self._find_matching_detection(detections)
-            if target_det is not None:
-                self._publish_head_offset(target_det, frame)
+        if self.state == TrackingState.TRACKING and matched_det is not None:
+            self._publish_head_offset(matched_det, frame)
+        else:
+            # Not actively tracking — still publish inactive status
+            active_msg = Bool()
+            active_msg.data = False
+            self.tracking_active_pub.publish(active_msg)
 
         # --- Always publish state ---
         self._publish_state()
@@ -216,46 +229,121 @@ class PersonTrackingNode(Node):
     # ===================================================================
     #  State machine transitions
     # ===================================================================
-    def _select_closest_person(self, detections: list[dict]):
+    def _select_closest_person(self, detections: list[dict]) -> dict | None:
         """Pick the person with the largest bounding‐box area (closest)."""
         if not detections:
-            return
+            return None
         largest = max(detections, key=lambda d: d['area'])
         self.target_bbox = largest['bbox'].copy()
+        self.target_area = largest['area']
         self.state = TrackingState.TRACKING
         self.lost_timer = 0.0
         self.get_logger().info(
             f'Target acquired – bbox area {largest["area"]:.0f}')
+        return largest
 
-    def _update_tracking(self, detections: list[dict]):
-        """Keep following the target via IoU matching."""
+    def _update_tracking(self, detections: list[dict]) -> dict | None:
+        """Keep following the target via IoU matching with fallbacks.
+
+        Improvements over pure IoU:
+        1. Closest‐person switching — if someone is significantly closer
+           (larger bbox), switch to them regardless of IoU.
+        2. Single‐person fallback — if only one person is detected and IoU
+           fails (likely due to camera motion), keep tracking them.
+        3. Area‐based fallback — if IoU fails with multiple people, try
+           matching by bounding‐box area similarity.
+        """
+        # --- IoU match ---
         match = self._find_matching_detection(detections)
+
+        # --- Closest-person switching ---
+        closest = max(detections, key=lambda d: d['area'])
+        current_area = match['area'] if match is not None else self.target_area
+        if (current_area > 0
+                and closest['area'] > current_area * self.closest_switch_ratio
+                and closest is not match):
+            self.get_logger().info(
+                f'Switching to closer person '
+                f'(area {closest["area"]:.0f} vs {current_area:.0f})',
+                throttle_duration_sec=1.0)
+            self.target_bbox = closest['bbox'].copy()
+            self.target_area = closest['area']
+            self.lost_timer = 0.0
+            return closest
+
+        # --- IoU matched normally ---
         if match is not None:
             self.target_bbox = match['bbox'].copy()
+            self.target_area = match['area']
             self.lost_timer = 0.0
-        else:
-            self.state = TrackingState.LOST
-            self.lost_timer = 0.0
-            self.get_logger().info('Target lost – entering LOST state')
+            return match
 
-    def _handle_lost_state(self, detections: list[dict]):
+        # --- IoU failed: Fallback 1 — single person in frame ---
+        if len(detections) == 1:
+            det = detections[0]
+            self.target_bbox = det['bbox'].copy()
+            self.target_area = det['area']
+            self.lost_timer = 0.0
+            return det
+
+        # --- IoU failed: Fallback 2 — area-based matching ---
+        area_match = self._find_area_match(detections)
+        if area_match is not None:
+            self.target_bbox = area_match['bbox'].copy()
+            self.target_area = area_match['area']
+            self.lost_timer = 0.0
+            return area_match
+
+        # --- All matching failed → LOST ---
+        self.state = TrackingState.LOST
+        self.lost_timer = 0.0
+        self.get_logger().info('Target lost – entering LOST state')
+        return None
+
+    def _handle_lost_state(self, detections: list[dict]) -> dict | None:
         """Grace period: try to re‐acquire the target before resetting."""
         dt = self.timer.timer_period_ns / 1e9
         self.lost_timer += dt
 
+        # Try IoU match
         match = self._find_matching_detection(detections)
         if match is not None:
             self.target_bbox = match['bbox'].copy()
+            self.target_area = match['area']
             self.state = TrackingState.TRACKING
             self.lost_timer = 0.0
-            self.get_logger().info('Target re‐acquired')
-            return
+            self.get_logger().info('Target re‐acquired (IoU)')
+            return match
 
+        # Try single-person fallback
+        if len(detections) == 1:
+            det = detections[0]
+            self.target_bbox = det['bbox'].copy()
+            self.target_area = det['area']
+            self.state = TrackingState.TRACKING
+            self.lost_timer = 0.0
+            self.get_logger().info('Target re‐acquired (single person)')
+            return det
+
+        # Try area-based matching
+        area_match = self._find_area_match(detections)
+        if area_match is not None:
+            self.target_bbox = area_match['bbox'].copy()
+            self.target_area = area_match['area']
+            self.state = TrackingState.TRACKING
+            self.lost_timer = 0.0
+            self.get_logger().info('Target re‐acquired (area match)')
+            return area_match
+
+        # Timeout → go to SEARCHING and pick closest
         if self.lost_timer > self.lost_timeout:
             self.state = TrackingState.SEARCHING
             self.target_bbox = None
+            self.target_area = 0.0
             self.get_logger().info('Lost timeout – back to SEARCHING')
-            self._select_closest_person(detections)
+            return self._select_closest_person(detections)
+
+        return None
 
     def _handle_no_detections(self, frame):
         """No persons visible at all."""
@@ -268,6 +356,7 @@ class PersonTrackingNode(Node):
             if self.lost_timer > self.lost_timeout:
                 self.state = TrackingState.SEARCHING
                 self.target_bbox = None
+                self.target_area = 0.0
 
         # Publish inactive tracking
         active_msg = Bool()
@@ -312,6 +401,41 @@ class PersonTrackingNode(Node):
 
         return float(intersection / union) if union > 0 else 0.0
 
+    def _find_area_match(self, detections: list[dict]) -> dict | None:
+        """Find the detection whose area is most similar to the current target.
+
+        Used as a fallback when IoU matching fails (e.g. because of camera
+        motion shifting all bounding boxes).
+        """
+        if self.target_area <= 0.0:
+            return None
+
+        lo = self.target_area * (1.0 - self.area_match_tolerance)
+        hi = self.target_area * (1.0 + self.area_match_tolerance)
+
+        best: dict | None = None
+        best_diff = float('inf')
+
+        for det in detections:
+            if lo <= det['area'] <= hi:
+                diff = abs(det['area'] - self.target_area)
+                if diff < best_diff:
+                    best_diff = diff
+                    best = det
+
+        return best
+
+    @staticmethod
+    def _has_face_keypoints(detection: dict, kp_conf: float) -> bool:
+        """Return True if any core face keypoint (nose, eyes) is visible."""
+        kps = detection['keypoints']
+        if kps is None:
+            return False
+        for idx in [NOSE, LEFT_EYE, RIGHT_EYE]:
+            if kps[idx][2] > kp_conf:
+                return True
+        return False
+
     # ===================================================================
     #  Attention‐point computation
     # ===================================================================
@@ -323,7 +447,9 @@ class PersonTrackingNode(Node):
             2. Nose
             3. Midpoint between both ears
             4. Any single visible face keypoint
-            5. Top‐center of bounding box (15 % down from top edge)
+            5a. If shoulders visible but no face → point ABOVE bbox top
+                (face is likely above the frame → strong "look up" signal)
+            5b. Otherwise → top‐centre of bounding box (10 % from top)
         """
         kps = detection['keypoints']
 
@@ -352,10 +478,25 @@ class PersonTrackingNode(Node):
                 if kps[idx][2] > self.kp_conf_threshold:
                     return np.array([kps[idx][0], kps[idx][1]])
 
-        # 5) Fallback – top‐center of bounding box
+        # 5) Fallback – face is not visible
         bbox = detection['bbox']
-        return np.array([(bbox[0] + bbox[2]) / 2.0,
-                         bbox[1] + (bbox[3] - bbox[1]) * 0.15])
+        cx = (bbox[0] + bbox[2]) / 2.0
+        bbox_height = bbox[3] - bbox[1]
+
+        # Check if shoulders are visible → body present but face out of frame
+        if kps is not None:
+            l_sh = kps[LEFT_SHOULDER]
+            r_sh = kps[RIGHT_SHOULDER]
+            has_shoulders = (l_sh[2] > self.kp_conf_threshold
+                             or r_sh[2] > self.kp_conf_threshold)
+            if has_shoulders:
+                # Body visible, face likely ABOVE the frame → target above
+                # the bbox top to generate a strong "look up" signal.
+                # The offset normalisation will clip to -1.0 at most.
+                return np.array([cx, bbox[1] - bbox_height * 0.2])
+
+        # Generic fallback — top‐centre of bounding box
+        return np.array([cx, bbox[1] + bbox_height * 0.10])
 
     # ===================================================================
     #  Publishing
@@ -377,6 +518,12 @@ class PersonTrackingNode(Node):
         active_msg = Bool()
         active_msg.data = True
         self.tracking_active_pub.publish(active_msg)
+
+        # Publish whether face keypoints are visible
+        face_msg = Bool()
+        face_msg.data = self._has_face_keypoints(
+            detection, self.kp_conf_threshold)
+        self.face_visible_pub.publish(face_msg)
 
     def _publish_state(self):
         msg = String()

@@ -25,6 +25,7 @@ head_controller_node:
     deadzone: 0.05                  # ignore |offset| below this to prevent jitter
     return_to_center_speed: 0.25    # rad/s — how fast head returns to neutral when idle
     manual_override_timeout: 0.5    # seconds of no manual input before auto‑tracking resumes
+    hold_timeout: 1.0               # seconds to hold head position after losing tracking target
 
     # -- Joint limits (radians) --
     #    Conservative defaults matching the Xbox controller ranges.
@@ -41,13 +42,12 @@ head_controller_node:
     invert_pitch: false
 
 # -------------------------------------------------------
-# Servo Interface Node  (pypot ↔ Feetech STS3215)
+# Servo Interface Node  (rustypot ↔ Feetech STS3215)
 # -------------------------------------------------------
 servo_interface_node:
   ros__parameters:
     serial_port: "/dev/ttyACM0"
     baudrate: 1000000
-    servo_acceleration: 50     # ramp‑up softness (same as set_servo_positions.py)
-    servo_goal_speed: 1000     # movement speed   (same as set_servo_positions.py)
-    servo_kp: 32               # on‑servo P coefficient
+    servo_kp: 32               # P gain (same default as rustypot_position_hwi.py)
+    servo_kd: 0                # D gain (same default as rustypot_position_hwi.py)
     feedback_rate: 20.0        # Hz — how often to read back actual positions
