@@ -3,8 +3,8 @@
     "imu_upside_down": false,
     "phase_frequency_factor_offset": 0.0,
     "expression_features": {
-        "eyes": false,
-        "projector": false,
+        "eyes": true,
+        "projector": true,
         "antennas": false,
         "speaker": false,
         "microphone": false,
