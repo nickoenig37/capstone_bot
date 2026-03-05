@@ -2,7 +2,8 @@ import board
 import digitalio
 import time
 
-PROJECTOR_GPIO = board.D25
+# Pin definitions, mapping to the physical board numbering using GPIO.BOARD mode
+PROJECTOR_GPIO = board.D4 # Output pin for the projector, outputting high/low based on what is provided. Pin D4 is mapped to physical pin 7
 
 
 class Projector:
