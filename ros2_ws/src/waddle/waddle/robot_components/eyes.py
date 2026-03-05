@@ -45,7 +45,7 @@ class Eyes:
             while not self._stop_event.is_set():
                 # Blink logic: Close eyes (False), wait, Open (True), wait
                 # Remove to reduce console spam if needed
-                print("Eyes blinking!")
+                # print("Eyes blinking!")
 
                 self._set_eyes(False)
                 time.sleep(self.blink_duration)

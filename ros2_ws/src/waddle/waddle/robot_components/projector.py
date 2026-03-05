@@ -10,6 +10,7 @@ class Projector:
     def __init__(self):
         self.project = digitalio.DigitalInOut(PROJECTOR_GPIO)
         self.project.direction = digitalio.Direction.OUTPUT
+        self.project.value = False  # Start with the projector off
         self.on = False
 
     def switch(self):
