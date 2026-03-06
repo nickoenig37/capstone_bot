@@ -30,10 +30,16 @@ class Eyes:
         self.blink_duration = blink_duration
         self.min_interval = min_interval
         self.max_interval = max_interval
+        self.is_blinking = True
 
         self._stop_event = Event()
         self._thread = Thread(target=self.run, daemon=True)
         self._thread.start()
+
+    def toggle_blinking(self):
+        self.is_blinking = not self.is_blinking
+        if not self.is_blinking:
+            self._set_eyes(False)
 
     def _set_eyes(self, state):
         # Uses bools. True = ON/HIGH, False = OFF/LOW
@@ -47,9 +53,11 @@ class Eyes:
                 # Remove to reduce console spam if needed
                 # print("Eyes blinking!")
 
-                self._set_eyes(False)
-                time.sleep(self.blink_duration)
-                self._set_eyes(True)
+                # Only execute the blink if the flag is True
+                if self.is_blinking:
+                    self._set_eyes(False)
+                    time.sleep(self.blink_duration)
+                    self._set_eyes(True)
                 
                 next_blink = random.uniform(self.min_interval, self.max_interval)
                 

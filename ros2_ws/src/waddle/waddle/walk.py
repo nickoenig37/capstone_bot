@@ -215,6 +215,11 @@ class RLWalk:
                             f"Phase frequency factor offset {round(self.phase_frequency_factor_offset, 3)}"
                         )
 
+                    if self.buttons.dpad_left.triggered:
+                        if self.duck_config.eyes:
+                            self.eyes.toggle_blinking()
+                            print(f"Blinking toggled: {self.eyes.is_blinking}")
+
                     if self.buttons.dpad_right.triggered:
                         if self.duck_config.projector:
                             self.projector.switch()
