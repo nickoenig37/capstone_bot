@@ -131,6 +131,24 @@
                     nvidia,enable-input = <0x0>;    /* Set to 0, disabled */
                     nvidia,pull = <0x0>;
                 };
+
+                /* Pin 32 Configuration: Setting it to enable PWM */
+                hdr40-pin32 {
+                    nvidia,pins = "soc_gpio19_pg6";
+                    nvidia,function = "gp";       /* Set function to hardware PWM7 */
+                    nvidia,tristate = <0x0>;        /* 0 = Disable Tristate (Output) */
+                    nvidia,enable-input = <0x0>;    /* 0 = Disable Input */
+                    nvidia,pull = <0x0>;            /* 0 = None */
+                };
+
+                /* Pin 33 Configuration: Setting it to enable PWM */
+                hdr40-pin33 {
+                    nvidia,pins = "soc_gpio21_ph0";
+                    nvidia,function = "gp";       /* Set function to hardware PWM5 */
+                    nvidia,tristate = <0x0>;        /* 0 = Disable Tristate (Output) */
+                    nvidia,enable-input = <0x0>;    /* 0 = Disable Input */
+                    nvidia,pull = <0x0>;            /* 0 = None */
+                };
 	        };
         };
     };
