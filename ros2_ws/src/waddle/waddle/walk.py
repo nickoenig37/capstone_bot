@@ -15,6 +15,7 @@ from robot_components.antennas import Antennas
 from robot_components.projector import Projector
 from robot_components.rl_utils import make_action_dict, LowPassActionFilter
 from robot_components.duck_config import DuckConfig
+from robot_components.emote_manager import EmoteManager
 
 class RLWalk:
     def __init__(
@@ -72,6 +73,9 @@ class RLWalk:
         )
 
         self.feet_contacts = FeetContacts()
+
+        self.emote_manager = EmoteManager()
+        self.emotes_active = False
 
         # Scales
         self.action_scale = action_scale
@@ -204,24 +208,54 @@ class RLWalk:
                         self.xbox_controller.get_last_command()
                     )
                     if self.buttons.dpad_up.triggered:
-                        self.phase_frequency_factor_offset += 0.05
-                        print(
-                            f"Phase frequency factor offset {round(self.phase_frequency_factor_offset, 3)}"
-                        )
+                        if self.emotes_active:
+                            # Grab current actual positions to use as the starting point for interpolation
+                            current_pos_array = self.hwi.get_present_positions()
+                            if current_pos_array is not None:
+                                joint_names = list(self.hwi.joints.keys())
+                                current_pos_dict = dict(zip(joint_names, current_pos_array))
+                                self.emote_manager.play("./config/expressions/neck_dance.json", current_pos_dict)
+                        else:
+                            self.phase_frequency_factor_offset += 0.05
+                            print(
+                                f"Phase frequency factor offset {round(self.phase_frequency_factor_offset, 3)}"
+                            )
 
                     if self.buttons.dpad_down.triggered:
-                        self.phase_frequency_factor_offset -= 0.05
-                        print(
-                            f"Phase frequency factor offset {round(self.phase_frequency_factor_offset, 3)}"
-                        )
+                        if self.emotes_active:
+                            # Grab current actual positions to use as the starting point for interpolation
+                            current_pos_array = self.hwi.get_present_positions()
+                            if current_pos_array is not None:
+                                joint_names = list(self.hwi.joints.keys())
+                                current_pos_dict = dict(zip(joint_names, current_pos_array))
+                                self.emote_manager.play("./config/expressions/tilt_head.json", current_pos_dict)
+                        else:
+                            self.phase_frequency_factor_offset -= 0.05
+                            print(
+                                f"Phase frequency factor offset {round(self.phase_frequency_factor_offset, 3)}"
+                            )
 
                     if self.buttons.dpad_left.triggered:
-                        if self.duck_config.eyes:
+                        if self.emotes_active:
+                            # Grab current actual positions to use as the starting point for interpolation
+                            current_pos_array = self.hwi.get_present_positions()
+                            if current_pos_array is not None:
+                                joint_names = list(self.hwi.joints.keys())
+                                current_pos_dict = dict(zip(joint_names, current_pos_array))
+                                self.emote_manager.play("./config/expressions/nod_head.json", current_pos_dict)
+                        elif self.duck_config.eyes:
                             self.eyes.toggle_blinking()
                             print(f"Blinking toggled: {self.eyes.is_blinking}")
 
                     if self.buttons.dpad_right.triggered:
-                        if self.duck_config.projector:
+                        if self.emotes_active:
+                            # Grab current actual positions to use as the starting point for interpolation
+                            current_pos_array = self.hwi.get_present_positions()
+                            if current_pos_array is not None:
+                                joint_names = list(self.hwi.joints.keys())
+                                current_pos_dict = dict(zip(joint_names, current_pos_array))
+                                self.emote_manager.play("./config/expressions/shake_head.json", current_pos_dict)
+                        elif self.duck_config.projector:
                             self.projector.switch()
 
                     if self.buttons.LB.is_pressed:
@@ -230,8 +264,8 @@ class RLWalk:
                         self.phase_frequency_factor = 1.0
 
                     if self.buttons.X.triggered:
-                        print("x triggered")
-                        pass
+                        self.emotes_active = not self.emotes_active
+                        print(f"Emotes active: {self.emotes_active}")
 
                     if self.buttons.B.triggered:
                         if self.duck_config.speaker:
@@ -315,6 +349,15 @@ class RLWalk:
                 action_dict = make_action_dict(
                     self.motor_targets, list(self.hwi.joints.keys())
                 )
+
+                # Check if an emote is playing and overwrite specific joints
+                if self.emote_manager.playing:
+                    dt = 1.0 / self.control_freq
+                    # We pass action_dict as current_positions so un-specified joints fall back to policy targets
+                    emote_overrides = self.emote_manager.step(dt, action_dict)
+                    
+                    for joint_name, position in emote_overrides.items():
+                        action_dict[joint_name] = position
 
                 self.hwi.set_position_all(action_dict)
 
