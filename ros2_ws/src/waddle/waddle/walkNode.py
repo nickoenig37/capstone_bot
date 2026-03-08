@@ -1,5 +1,6 @@
 import rclpy
 from rclpy.node import Node
+from std_msgs.msg import String
 from waddle.walk import RLWalk
 
 class WalkNode(Node):
@@ -17,21 +18,38 @@ class WalkNode(Node):
             raise ValueError("Parameter 'onnx_model_path' is required.")
 
         self.declare_parameter("polynomial_coefficients_path", "./src/waddle/waddle/config/model/polynomial_coefficients.pkl")
-        self.declare_parameter("expressions_path", "./src/waddle/waddle/config/expressions")
+        self.declare_parameter("emotes_path", "./src/waddle/waddle/config/emotes")
 
         # Initiate the walking model
         self.walk = RLWalk(
             onnx_model_path=onnx_model_path,
             duck_config_path="./src/waddle/waddle/config/duck_config/duck_config.json",
             polynomial_coefficients_path=self.get_parameter("polynomial_coefficients_path").value,
-            expressions_path=self.get_parameter("expressions_path").value
+            emotes_path=self.get_parameter("emotes_path").value
         )
 
         # Set up a timer to call the walk step function at a fixed frequency
         control_freq = 50.0
         self.timer = self.create_timer(1.0 / control_freq, self.walk_step)
 
+        # Accept emote requests from other nodes via a topic
+        self.emote_request_sub = self.create_subscription(String, "/walk/request_emote", self._on_emote_request, 10)
+        self.emote_status_pub = self.create_publisher(String, "/walk/emote_status", 10)
+
         self.get_logger().info("walk_node started")
+
+    def _on_emote_request(self, msg: String):
+        emote_name = msg.data.strip()
+        accepted, reason = self.walk.request_emote(emote_name)
+
+        status = String()
+        status.data = f"{'accepted' if accepted else 'rejected'}:{emote_name}:{reason}"
+        self.emote_status_pub.publish(status)
+
+        if accepted:
+            self.get_logger().info(f"Emote request accepted: {emote_name}")
+        else:
+            self.get_logger().warn(f"Emote request rejected: {reason}")
 
     def walk_step(self):
         """

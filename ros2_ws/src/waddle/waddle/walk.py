@@ -1,5 +1,6 @@
 import time
 import pickle
+import os
 import numpy as np
 
 # Try catch statement to allow running this file from the ROS node and walk.py
@@ -38,7 +39,7 @@ class RLWalk:
         onnx_model_path: str,
         duck_config_path: str = "./config/duck_config/duck_config.json",
         polynomial_coefficients_path: str = "./config/model/polynomial_coefficients.pkl",
-        expressions_path: str = "./config/expressions",
+        emotes_path: str = "./config/emotes",
         serial_port: str = "/dev/ttyACM0",
         control_freq: float = 50,
         pid=[30, 0, 0],
@@ -51,7 +52,8 @@ class RLWalk:
     ):
 
         self.duck_config = DuckConfig(config_json_path=duck_config_path)
-        self.expressions_path = expressions_path
+        self.emotes_path = emotes_path
+        self.pending_emote_path = None
 
         self.commands = commands
         self.pitch_bias = pitch_bias
@@ -216,16 +218,37 @@ class RLWalk:
 
         return freq
 
-    def _handle_emote_trigger(self, expression_path):
+    def play_pending_emote(self):
+        """
+        Plays the pending emote in the control loop using the emote manager.
+        """
         current_pos_array = self.hwi.get_present_positions()
         if current_pos_array is not None:
             joint_names = list(self.hwi.joints.keys())
             current_pos_dict = dict(zip(joint_names, current_pos_array))
-            self.emote_manager.play(expression_path, current_pos_dict)
+            self.emote_manager.play(self.pending_emote_path, current_pos_dict)
+
+    def request_emote(self, emote_name):
+        """
+        Sets emote to the next pending emote to be played in the control loop.
+        It is designed this way to allow the ROS node to allow other nodes to request emotes.
+        """
+        emote_file = os.path.join(self.emotes_path, f"{emote_name}.json")
+        if not os.path.exists(emote_file):
+            return False, f"Emote file does not exist: {emote_file}"
+
+        self.pending_emote_path = emote_file
+
+        print(f"Emote requested: {emote_name}")
+        return True, f"Queued emote '{emote_name}'"
 
     def step(self):
         if self._stopped:
             return False
+
+        if self.pending_emote_path is not None:
+            self.play_pending_emote()
+            self.pending_emote_path = None
 
         left_trigger = 0
         right_trigger = 0
@@ -237,7 +260,7 @@ class RLWalk:
             )
             if self.buttons.dpad_up.triggered:
                 if self.emotes_active:
-                    self._handle_emote_trigger(self.expressions_path + "/neck_dance.json")
+                    self.request_emote("neck_dance")
                 else:
                     self.phase_frequency_factor_offset += 0.05
                     print(
@@ -246,7 +269,7 @@ class RLWalk:
 
             if self.buttons.dpad_down.triggered:
                 if self.emotes_active:
-                    self._handle_emote_trigger(self.expressions_path + "/tilt_head.json")
+                    self.request_emote("tilt_head")
                 else:
                     self.phase_frequency_factor_offset -= 0.05
                     print(
@@ -255,14 +278,14 @@ class RLWalk:
 
             if self.buttons.dpad_left.triggered:
                 if self.emotes_active:
-                    self._handle_emote_trigger(self.expressions_path + "/nod_head.json")
+                    self.request_emote("nod_head")
                 elif self.duck_config.eyes:
                     self.eyes.toggle_blinking()
                     print(f"Blinking toggled: {self.eyes.is_blinking}")
 
             if self.buttons.dpad_right.triggered:
                 if self.emotes_active:
-                    self._handle_emote_trigger(self.expressions_path + "/shake_head.json")
+                    self.request_emote("shake_head")
                 elif self.duck_config.projector:
                     self.projector.switch()
 
@@ -399,7 +422,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--onnx_model_path", type=str, required=True)
     parser.add_argument("--polynomial_coefficients_path", type=str, required=False, default="./config/model/polynomial_coefficients.pkl")
-    parser.add_argument("--expressions_path", type=str, required=False, default="./config/expressions")
+    parser.add_argument("--emotes_path", type=str, required=False, default="./config/emotes")
     parser.add_argument(
         "--duck_config_path",
         type=str,
@@ -441,7 +464,7 @@ if __name__ == "__main__":
     rl_walk = RLWalk(
         args.onnx_model_path,
         polynomial_coefficients_path=args.polynomial_coefficients_path,
-        expressions_path=args.expressions_path,
+        emotes_path=args.emotes_path,
         duck_config_path=args.duck_config_path,
         action_scale=args.action_scale,
         pid=pid,
