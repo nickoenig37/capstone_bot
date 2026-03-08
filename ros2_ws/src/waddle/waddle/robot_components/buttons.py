@@ -54,7 +54,11 @@ class Buttons:
 
 
 if __name__ == "__main__":
-    from robot_components.xbox_controller import XBoxController
+    # Try catch statement to allow running this file from the ROS node and walk.py
+    try:
+        from waddle.robot_components.xbox_controller import XBoxController
+    except ModuleNotFoundError:
+        from robot_components.xbox_controller import XBoxController
 
     xbox_controller = XBoxController(30)
     buttons = Buttons()

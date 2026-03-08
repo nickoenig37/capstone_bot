@@ -1,32 +1,49 @@
 import time
 import pickle
-
 import numpy as np
-from robot_components.rustypot_position_hwi import HWI
-from robot_components.onnx_infer import OnnxInfer
 
-from robot_components.raw_imu import Imu
-from robot_components.poly_reference_motion import PolyReferenceMotion
-from robot_components.xbox_controller import XBoxController
-from robot_components.feet_contacts import FeetContacts
-from robot_components.eyes import Eyes
-from robot_components.sounds import Sounds
-from robot_components.antennas import Antennas
-from robot_components.projector import Projector
-from robot_components.rl_utils import make_action_dict, LowPassActionFilter
-from robot_components.duck_config import DuckConfig
-from robot_components.emote_manager import EmoteManager
+# Try catch statement to allow running this file from the ROS node and walk.py
+try:
+    from waddle.robot_components.rustypot_position_hwi import HWI
+    from waddle.robot_components.onnx_infer import OnnxInfer
+    from waddle.robot_components.raw_imu import Imu
+    from waddle.robot_components.poly_reference_motion import PolyReferenceMotion
+    from waddle.robot_components.xbox_controller import XBoxController
+    from waddle.robot_components.feet_contacts import FeetContacts
+    from waddle.robot_components.eyes import Eyes
+    from waddle.robot_components.sounds import Sounds
+    from waddle.robot_components.antennas import Antennas
+    from waddle.robot_components.projector import Projector
+    from waddle.robot_components.rl_utils import make_action_dict, LowPassActionFilter
+    from waddle.robot_components.duck_config import DuckConfig
+    from waddle.robot_components.emote_manager import EmoteManager
+except ModuleNotFoundError:
+    from robot_components.rustypot_position_hwi import HWI
+    from robot_components.onnx_infer import OnnxInfer
+    from robot_components.raw_imu import Imu
+    from robot_components.poly_reference_motion import PolyReferenceMotion
+    from robot_components.xbox_controller import XBoxController
+    from robot_components.feet_contacts import FeetContacts
+    from robot_components.eyes import Eyes
+    from robot_components.sounds import Sounds
+    from robot_components.antennas import Antennas
+    from robot_components.projector import Projector
+    from robot_components.rl_utils import make_action_dict, LowPassActionFilter
+    from robot_components.duck_config import DuckConfig
+    from robot_components.emote_manager import EmoteManager
 
 class RLWalk:
     def __init__(
         self,
         onnx_model_path: str,
         duck_config_path: str = "./config/duck_config/duck_config.json",
+        polynomial_coefficients_path: str = "./config/model/polynomial_coefficients.pkl",
+        expressions_path: str = "./config/expressions",
         serial_port: str = "/dev/ttyACM0",
         control_freq: float = 50,
         pid=[30, 0, 0],
         action_scale=0.25,
-        commands=False,
+        commands=True,
         pitch_bias=0,
         save_obs=False,
         replay_obs=None,
@@ -34,6 +51,7 @@ class RLWalk:
     ):
 
         self.duck_config = DuckConfig(config_json_path=duck_config_path)
+        self.expressions_path = expressions_path
 
         self.commands = commands
         self.pitch_bias = pitch_bias
@@ -97,13 +115,18 @@ class RLWalk:
         if self.commands:
             self.xbox_controller = XBoxController(self.command_freq)
 
-        self.PRM = PolyReferenceMotion("./config/model/polynomial_coefficients.pkl")
+        self.PRM = PolyReferenceMotion(polynomial_coefficients_path)
         self.imitation_i = 0
         self.imitation_phase = np.array([0, 0])
         self.phase_frequency_factor = 1.0
         self.phase_frequency_factor_offset = (
             self.duck_config.phase_frequency_factor_offset
         )
+
+        # For timing the control loop and action filtering
+        self.loop_i = 0
+        self.filter_start_t = time.time()
+        self._stopped = False
 
         # Optional expression features
         if self.duck_config.eyes:
@@ -193,197 +216,181 @@ class RLWalk:
 
         return freq
 
-    def run(self):
-        i = 0
-        try:
-            print("Starting")
-            start_t = time.time()
-            while True:
-                left_trigger = 0
-                right_trigger = 0
-                t = time.time()
+    def _handle_emote_trigger(self, expression_path):
+        current_pos_array = self.hwi.get_present_positions()
+        if current_pos_array is not None:
+            joint_names = list(self.hwi.joints.keys())
+            current_pos_dict = dict(zip(joint_names, current_pos_array))
+            self.emote_manager.play(expression_path, current_pos_dict)
 
-                if self.commands:
-                    self.last_commands, self.buttons, left_trigger, right_trigger = (
-                        self.xbox_controller.get_last_command()
-                    )
-                    if self.buttons.dpad_up.triggered:
-                        if self.emotes_active:
-                            # Grab current actual positions to use as the starting point for interpolation
-                            current_pos_array = self.hwi.get_present_positions()
-                            if current_pos_array is not None:
-                                joint_names = list(self.hwi.joints.keys())
-                                current_pos_dict = dict(zip(joint_names, current_pos_array))
-                                self.emote_manager.play("./config/expressions/neck_dance.json", current_pos_dict)
-                        else:
-                            self.phase_frequency_factor_offset += 0.05
-                            print(
-                                f"Phase frequency factor offset {round(self.phase_frequency_factor_offset, 3)}"
-                            )
+    def step(self):
+        if self._stopped:
+            return False
 
-                    if self.buttons.dpad_down.triggered:
-                        if self.emotes_active:
-                            # Grab current actual positions to use as the starting point for interpolation
-                            current_pos_array = self.hwi.get_present_positions()
-                            if current_pos_array is not None:
-                                joint_names = list(self.hwi.joints.keys())
-                                current_pos_dict = dict(zip(joint_names, current_pos_array))
-                                self.emote_manager.play("./config/expressions/tilt_head.json", current_pos_dict)
-                        else:
-                            self.phase_frequency_factor_offset -= 0.05
-                            print(
-                                f"Phase frequency factor offset {round(self.phase_frequency_factor_offset, 3)}"
-                            )
+        left_trigger = 0
+        right_trigger = 0
+        t = time.time()
 
-                    if self.buttons.dpad_left.triggered:
-                        if self.emotes_active:
-                            # Grab current actual positions to use as the starting point for interpolation
-                            current_pos_array = self.hwi.get_present_positions()
-                            if current_pos_array is not None:
-                                joint_names = list(self.hwi.joints.keys())
-                                current_pos_dict = dict(zip(joint_names, current_pos_array))
-                                self.emote_manager.play("./config/expressions/nod_head.json", current_pos_dict)
-                        elif self.duck_config.eyes:
-                            self.eyes.toggle_blinking()
-                            print(f"Blinking toggled: {self.eyes.is_blinking}")
-
-                    if self.buttons.dpad_right.triggered:
-                        if self.emotes_active:
-                            # Grab current actual positions to use as the starting point for interpolation
-                            current_pos_array = self.hwi.get_present_positions()
-                            if current_pos_array is not None:
-                                joint_names = list(self.hwi.joints.keys())
-                                current_pos_dict = dict(zip(joint_names, current_pos_array))
-                                self.emote_manager.play("./config/expressions/shake_head.json", current_pos_dict)
-                        elif self.duck_config.projector:
-                            self.projector.switch()
-
-                    if self.buttons.LB.is_pressed:
-                        self.phase_frequency_factor = 1.3
-                    else:
-                        self.phase_frequency_factor = 1.0
-
-                    if self.buttons.X.triggered:
-                        self.emotes_active = not self.emotes_active
-                        print(f"Emotes active: {self.emotes_active}")
-
-                    if self.buttons.B.triggered:
-                        if self.duck_config.speaker:
-                            self.sounds.play_random_sound()
-
-                    if self.duck_config.antennas:
-                        self.antennas.set_position_left(right_trigger)
-                        self.antennas.set_position_right(left_trigger)
-
-                    if self.buttons.A.triggered:
-                        self.paused = not self.paused
-                        if self.paused:
-                            print("PAUSE")
-                        else:
-                            print("UNPAUSE")
-
-                if self.paused:
-                    time.sleep(0.1)
-                    continue
-
-                obs = self.get_obs()
-                if obs is None:
-                    continue
-
-                self.imitation_i += 1 * (
-                    self.phase_frequency_factor + self.phase_frequency_factor_offset
-                )
-                self.imitation_i = self.imitation_i % self.PRM.nb_steps_in_period
-                self.imitation_phase = np.array(
-                    [
-                        np.cos(
-                            self.imitation_i / self.PRM.nb_steps_in_period * 2 * np.pi
-                        ),
-                        np.sin(
-                            self.imitation_i / self.PRM.nb_steps_in_period * 2 * np.pi
-                        ),
-                    ]
-                )
-
-                if self.save_obs:
-                    self.saved_obs.append(obs)
-
-                if self.replay_obs is not None:
-                    if i < len(self.replay_obs):
-                        obs = self.replay_obs[i]
-                    else:
-                        print("BREAKING ")
-                        break
-
-                action = self.policy.infer(obs)
-
-                self.last_last_last_action = self.last_last_action.copy()
-                self.last_last_action = self.last_action.copy()
-                self.last_action = action.copy()
-
-                # action = np.zeros(10)
-
-                self.motor_targets = self.init_pos + action * self.action_scale
-
-                # self.motor_targets = np.clip(
-                #     self.motor_targets,
-                #     self.prev_motor_targets
-                #     - self.max_motor_velocity * (1 / self.control_freq),  # control dt
-                #     self.prev_motor_targets
-                #     + self.max_motor_velocity * (1 / self.control_freq),  # control dt
-                # )
-
-                if self.action_filter is not None:
-                    self.action_filter.push(self.motor_targets)
-                    filtered_motor_targets = self.action_filter.get_filtered_action()
-                    if (
-                        time.time() - start_t > 1
-                    ):  # give time to the filter to stabilize
-                        self.motor_targets = filtered_motor_targets
-
-                self.prev_motor_targets = self.motor_targets.copy()
-
-                head_motor_targets = self.last_commands[3:] + self.motor_targets[5:9]
-                self.motor_targets[5:9] = head_motor_targets
-
-                action_dict = make_action_dict(
-                    self.motor_targets, list(self.hwi.joints.keys())
-                )
-
-                # Check if an emote is playing and overwrite specific joints
-                if self.emote_manager.playing:
-                    dt = 1.0 / self.control_freq
-                    # We pass action_dict as current_positions so un-specified joints fall back to policy targets
-                    emote_overrides = self.emote_manager.step(dt, action_dict)
-                    
-                    for joint_name, position in emote_overrides.items():
-                        action_dict[joint_name] = position
-
-                self.hwi.set_position_all(action_dict)
-
-                i += 1
-
-                took = time.time() - t
-                # print("Full loop took", took, "fps : ", np.around(1 / took, 2))
-                if (1 / self.control_freq - took) < 0:
+        if self.commands:
+            self.last_commands, self.buttons, left_trigger, right_trigger = (
+                self.xbox_controller.get_last_command()
+            )
+            if self.buttons.dpad_up.triggered:
+                if self.emotes_active:
+                    self._handle_emote_trigger(self.expressions_path + "/neck_dance.json")
+                else:
+                    self.phase_frequency_factor_offset += 0.05
                     print(
-                        "Policy control budget exceeded by",
-                        np.around(took - 1 / self.control_freq, 3),
+                        f"Phase frequency factor offset {round(self.phase_frequency_factor_offset, 3)}"
                     )
-                time.sleep(max(0, 1 / self.control_freq - took))
 
-        except KeyboardInterrupt:
+            if self.buttons.dpad_down.triggered:
+                if self.emotes_active:
+                    self._handle_emote_trigger(self.expressions_path + "/tilt_head.json")
+                else:
+                    self.phase_frequency_factor_offset -= 0.05
+                    print(
+                        f"Phase frequency factor offset {round(self.phase_frequency_factor_offset, 3)}"
+                    )
+
+            if self.buttons.dpad_left.triggered:
+                if self.emotes_active:
+                    self._handle_emote_trigger(self.expressions_path + "/nod_head.json")
+                elif self.duck_config.eyes:
+                    self.eyes.toggle_blinking()
+                    print(f"Blinking toggled: {self.eyes.is_blinking}")
+
+            if self.buttons.dpad_right.triggered:
+                if self.emotes_active:
+                    self._handle_emote_trigger(self.expressions_path + "/shake_head.json")
+                elif self.duck_config.projector:
+                    self.projector.switch()
+
+            if self.buttons.LB.is_pressed:
+                self.phase_frequency_factor = 1.3
+            else:
+                self.phase_frequency_factor = 1.0
+
+            if self.buttons.X.triggered:
+                self.emotes_active = not self.emotes_active
+                print(f"Emotes active: {self.emotes_active}")
+
+            if self.buttons.B.triggered:
+                if self.duck_config.speaker:
+                    self.sounds.play_random_sound()
+
             if self.duck_config.antennas:
-                self.antennas.stop()
-            if self.duck_config.eyes:
-                self.eyes.stop()
-            if self.duck_config.projector:
-                self.projector.stop()
-            self.feet_contacts.stop()
+                self.antennas.set_position_left(right_trigger)
+                self.antennas.set_position_right(left_trigger)
+
+            if self.buttons.A.triggered:
+                self.paused = not self.paused
+                if self.paused:
+                    print("PAUSE")
+                else:
+                    print("UNPAUSE")
+
+        if self.paused:
+            return True
+
+        obs = self.get_obs()
+        if obs is None:
+            return True
+
+        self.imitation_i += 1 * (
+            self.phase_frequency_factor + self.phase_frequency_factor_offset
+        )
+        self.imitation_i = self.imitation_i % self.PRM.nb_steps_in_period
+        self.imitation_phase = np.array(
+            [
+                np.cos(self.imitation_i / self.PRM.nb_steps_in_period * 2 * np.pi),
+                np.sin(self.imitation_i / self.PRM.nb_steps_in_period * 2 * np.pi),
+            ]
+        )
+
+        if self.save_obs:
+            self.saved_obs.append(obs)
+
+        if self.replay_obs is not None:
+            if self.loop_i < len(self.replay_obs):
+                obs = self.replay_obs[self.loop_i]
+            else:
+                print("Replay observation list exhausted, stopping.")
+                return False
+
+        action = self.policy.infer(obs)
+
+        self.last_last_last_action = self.last_last_action.copy()
+        self.last_last_action = self.last_action.copy()
+        self.last_action = action.copy()
+
+        self.motor_targets = self.init_pos + action * self.action_scale
+
+        if self.action_filter is not None:
+            self.action_filter.push(self.motor_targets)
+            filtered_motor_targets = self.action_filter.get_filtered_action()
+            if time.time() - self.filter_start_t > 1: # give time to the filter to stabilize
+                self.motor_targets = filtered_motor_targets
+
+        self.prev_motor_targets = self.motor_targets.copy()
+
+        head_motor_targets = self.last_commands[3:] + self.motor_targets[5:9]
+        self.motor_targets[5:9] = head_motor_targets
+
+        action_dict = make_action_dict(self.motor_targets, list(self.hwi.joints.keys()))
+
+        # Check if an emote is playing and overwrite specific joints.
+        if self.emote_manager.playing:
+            dt = 1.0 / self.control_freq
+            emote_overrides = self.emote_manager.step(dt, action_dict)
+
+            for joint_name, position in emote_overrides.items():
+                action_dict[joint_name] = position
+
+        self.hwi.set_position_all(action_dict)
+
+        self.loop_i += 1
+
+        took = time.time() - t
+        # print("Full loop took", took, "fps : ", np.around(1 / took, 2))
+        if (1 / self.control_freq - took) < 0:
+            print(
+                "Policy control budget exceeded by",
+                np.around(took - 1 / self.control_freq, 3),
+            )
+
+        return True
+
+    def shutdown(self):
+        if self._stopped:
+            return
+
+        self._stopped = True
+        if self.duck_config.antennas:
+            self.antennas.stop()
+        if self.duck_config.eyes:
+            self.eyes.stop()
+        if self.duck_config.projector:
+            self.projector.stop()
+        self.feet_contacts.stop()
 
         if self.save_obs:
             pickle.dump(self.saved_obs, open("robot_saved_obs.pkl", "wb"))
         print("TURNING OFF")
+
+    def run(self):
+        print("Starting")
+        try:
+            while True:
+                t = time.time()
+                if not self.step():
+                    break
+                took = time.time() - t
+                time.sleep(max(0, 1 / self.control_freq - took))
+        except KeyboardInterrupt:
+            pass
+        finally:
+            self.shutdown()
 
 
 if __name__ == "__main__":
@@ -391,6 +398,8 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--onnx_model_path", type=str, required=True)
+    parser.add_argument("--polynomial_coefficients_path", type=str, required=False, default="./config/model/polynomial_coefficients.pkl")
+    parser.add_argument("--expressions_path", type=str, required=False, default="./config/expressions")
     parser.add_argument(
         "--duck_config_path",
         type=str,
@@ -431,6 +440,8 @@ if __name__ == "__main__":
     print("Done parsing args")
     rl_walk = RLWalk(
         args.onnx_model_path,
+        polynomial_coefficients_path=args.polynomial_coefficients_path,
+        expressions_path=args.expressions_path,
         duck_config_path=args.duck_config_path,
         action_scale=args.action_scale,
         pid=pid,

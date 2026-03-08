@@ -1,0 +1,67 @@
+import rclpy
+from rclpy.node import Node
+from waddle.walk import RLWalk
+
+class WalkNode(Node):
+    """
+    Walk node to run the Robot walking model in ROS2. This allows the walking to communicate with
+    other ROS packages/nodes, such as the camera node and the conversation workflow node.
+    """
+    def __init__(self):
+        super().__init__("walk_node")
+
+        # Retrieve all parameters, with the onnx_model_path being required and the others having defaults
+        self.declare_parameter("onnx_model_path", "")
+        onnx_model_path = self.get_parameter("onnx_model_path").value
+        if not onnx_model_path:
+            raise ValueError("Parameter 'onnx_model_path' is required.")
+
+        self.declare_parameter("polynomial_coefficients_path", "./src/waddle/waddle/config/model/polynomial_coefficients.pkl")
+        self.declare_parameter("expressions_path", "./src/waddle/waddle/config/expressions")
+
+        # Initiate the walking model
+        self.walk = RLWalk(
+            onnx_model_path=onnx_model_path,
+            duck_config_path="./src/waddle/waddle/config/duck_config/duck_config.json",
+            polynomial_coefficients_path=self.get_parameter("polynomial_coefficients_path").value,
+            expressions_path=self.get_parameter("expressions_path").value
+        )
+
+        # Set up a timer to call the walk step function at a fixed frequency
+        control_freq = 50.0
+        self.timer = self.create_timer(1.0 / control_freq, self.walk_step)
+
+        self.get_logger().info("walk_node started")
+
+    def walk_step(self):
+        """
+        Takes one control step of the walking model.
+        """
+        try:
+            # Take a step of the walk, and check if we should keep running or shut down the node
+            keep_running = self.walk.step()
+            if not keep_running:
+                self.get_logger().warn("Walk requested stop; shutting down ROS")
+                rclpy.shutdown()
+        except Exception as exc:
+            self.get_logger().error(f"walk step failed: {exc}")
+            rclpy.shutdown()
+
+    def destroy_node(self):
+        try:
+            self.walk.shutdown()
+        except Exception:
+            pass
+        return super().destroy_node()
+
+def main():
+    rclpy.init()
+    node = WalkNode()
+    try:
+        rclpy.spin(node)
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+if __name__ == "__main__":
+    main()

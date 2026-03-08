@@ -2,7 +2,12 @@ import time
 
 import numpy as np
 import rustypot
-from robot_components.duck_config import DuckConfig
+
+# Try catch statement to allow running this file from the ROS node and walk.py
+try:
+    from waddle.robot_components.duck_config import DuckConfig
+except ModuleNotFoundError:
+    from robot_components.duck_config import DuckConfig
 
 class HWI:
     def __init__(self, duck_config: DuckConfig, usb_port: str = "/dev/ttyACM0"):

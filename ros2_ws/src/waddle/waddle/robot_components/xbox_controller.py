@@ -3,7 +3,12 @@ from threading import Thread
 from queue import Queue
 import time
 import numpy as np
-from robot_components.buttons import Buttons
+
+# Try catch statement to allow running this file from the ROS node and walk.py
+try:
+    from waddle.robot_components.buttons import Buttons
+except ModuleNotFoundError:
+    from robot_components.buttons import Buttons
 
 X_RANGE = [-0.15, 0.15]
 Y_RANGE = [-0.2, 0.2]
