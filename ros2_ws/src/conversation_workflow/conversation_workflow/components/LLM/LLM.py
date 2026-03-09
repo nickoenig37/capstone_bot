@@ -26,7 +26,7 @@ If the user wants you to trigger one of these actions, follow these rules for yo
 - Respond with a short sentence accepting the request and responding with anything relevant to the reason for the request
 - Do not provide specific details to what the response of the request will be like, as the system will handle that, not you. Ex. if the user says "Can you play a song for me?", do not respond with what kind of song it is or any details about the song.
 - Do not ask the user for more information about the request, as the system will handle that, not you. Just provide an agreement.
-- Provide the tool call at the end of your response in the following format so the system can parse it correctly.
+- Provide the tool call at the end of your response so the system can parse it correctly.
 """
 
 class LLM:
@@ -75,10 +75,28 @@ class LLM:
                     "type": "function",
                     "function": {
                         "name": "run_emote",
-                        "description": "Run an emote for the child.",
+                        "description": (
+                            "Play a robot emote. Use when the user asks for a gesture, dance, nod, shake, "
+                            "asks Waddle to react physically, or the users message or your response prompts an emote. "
+                            "Allowed emotes: look_down, neck_dance, nod_head, shake_head, tilt_head."
+                        ),
                         "parameters": {
                             "type": "object",
-                            "properties": {}
+                            "properties": {
+                                "emote_name": {
+                                    "type": "string",
+                                    "enum": [
+                                        "look_down",
+                                        "neck_dance",
+                                        "nod_head",
+                                        "shake_head",
+                                        "tilt_head"
+                                    ],
+                                    "description": "The specific emote to perform. Use 'look_down' for sadness, shame, or deep thought. Use 'neck_dance' for extreme excitement, joy, or celebration. Use 'nod_head' for agreement or understanding. Use 'shake_head' for disagreement, disappointment, or disbelief. Use 'tilt_head' for confusion, curiosity, or inquisitiveness."
+                                }
+                            },
+                            "required": ["emote_name"],
+                            "additionalProperties": False
                         }
                     }
                 },
