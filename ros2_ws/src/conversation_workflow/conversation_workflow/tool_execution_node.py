@@ -3,11 +3,11 @@
 import os
 import random
 import subprocess
-import time
 import json
 import rclpy
 from rclpy.action import ActionServer
 from rclpy.node import Node
+from std_msgs.msg import String
 from ament_index_python import get_package_share_directory
 from conversation_workflow.action import ExecuteToolCall
 
@@ -25,6 +25,7 @@ class ToolExecutionNode(Node):
             'execute_tool_call',
             self.execute_callback
         )
+        self._walk_emote_pub = self.create_publisher(String, '/walk/request_emote', 10)
 
         # Load songs to play
         try:
@@ -39,6 +40,18 @@ class ToolExecutionNode(Node):
             self.song_files = []
 
         self.get_logger().info("Tool Execution Node Ready.")
+
+    def _extract_emote_name(self, args: dict) -> str:
+        """
+        Extract an emote name from tool args using common key variants.
+        This is in case the LLM chooses a different key for the emote name
+        than what was specified.
+        """
+        for key in ("emote", "emote_name", "name"):
+            value = args.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+        return ""
 
     def execute_callback(self, goal_handle):
         """
@@ -62,7 +75,7 @@ class ToolExecutionNode(Node):
             song_to_play = random.choice(self.song_files)
             self.get_logger().info(f"Playing song: {song_to_play}")
 
-            # 3. Play the audio synchronously. This blocks the action thread until the song ends.
+            # Play the audio synchronously. This blocks the action thread until the song ends.
             try:
                 subprocess.run(['aplay', '-q', song_to_play], check=True)
             except subprocess.CalledProcessError as e:
@@ -72,7 +85,18 @@ class ToolExecutionNode(Node):
                 result.message = "Audio playback failed."
                 return result
         elif tool_name == "run_emote":
-            time.sleep(3) # Replace with servo logic
+            emote_name = self._extract_emote_name(args)
+            if not emote_name:
+                goal_handle.abort()
+                result = ExecuteToolCall.Result()
+                result.success = False
+                result.message = "Missing emote name in tool_args."
+                return result
+
+            emote_msg = String()
+            emote_msg.data = emote_name
+            self._walk_emote_pub.publish(emote_msg)
+            self.get_logger().info(f"Requested walk emote: {emote_name}")
 
         # Mark the action as successfully completed
         goal_handle.succeed()
