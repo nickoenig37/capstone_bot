@@ -101,7 +101,7 @@
                     nvidia,pins = "soc_gpio41_ph7";
                     nvidia,function = "i2s2";      
                     nvidia,tristate = <0x0>;        /* Set to 0, disabled */
-                    nvidia,enable-input = <0x0>;    /* Set to 0, disabled */
+                    nvidia,enable-input = <0x1>;    /* Set to 0, disabled */
                     nvidia,pull = <0x0>;
                 };
 
@@ -110,7 +110,7 @@
                     nvidia,pins = "soc_gpio44_pi2";
                     nvidia,function = "i2s2";
                     nvidia,tristate = <0x0>;        /* Set to 0, disabled */
-                    nvidia,enable-input = <0x0>;    /* Set to 0, disabled */
+                    nvidia,enable-input = <0x1>;    /* Set to 0, disabled */
                     nvidia,pull = <0x0>;
                 };
 
