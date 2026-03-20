@@ -19,8 +19,7 @@ class Imu:
         self, 
         sampling_freq, 
         user_pitch_bias=0, 
-        calibrate=False, 
-        upside_down=True
+        calibrate=True
     ):
         self.sampling_freq = sampling_freq
         self.user_pitch_bias = user_pitch_bias
@@ -46,12 +45,8 @@ class Imu:
             self.bno.begin_calibration()
 
         # 3. Pre-calculate Orientation Correction
-        # This rotation matrix aligns the SENSOR frame to the ROBOT frame
-        self.correction_rot = R.from_matrix(np.eye(3))
-        
-        if upside_down:
-            # Rotate 180 degrees around X axis
-            self.correction_rot = R.from_euler("x", 180, degrees=True)
+        # Rotate -90 degrees around Z to align X with Forward and Y with Left
+        self.correction_rot = R.from_euler("z", -90, degrees=True)
             
         # Add pitch bias if strictly necessary for frame alignment
         if user_pitch_bias != 0:
@@ -89,8 +84,6 @@ class Imu:
                 gyro_vec = np.array(gyro_raw)
 
                 # CRITICAL: Rotate vectors to match Robot Frame
-                # If we didn't do this, upside_down would only fix the quaternion,
-                # but the Policy would see gravity inverted.
                 accel_robot = self.correction_rot.apply(accel_vec)
                 gyro_robot = self.correction_rot.apply(gyro_vec)
 
@@ -130,8 +123,7 @@ class Imu:
         self.worker_thread.join()
 
 if __name__ == "__main__":
-    # Test script
-    imu = Imu(50, upside_down=False) # Change to True if your hardware requires it
+    imu = Imu(50)
     try:
         while True:
             data = imu.get_data()
