@@ -27,6 +27,8 @@ If the user wants you to trigger one of these actions, follow these rules for yo
 - Do not provide specific details to what the response of the request will be like, as the system will handle that, not you. Ex. if the user says "Can you play a song for me?", do not respond with what kind of song it is or any details about the song.
 - Do not ask the user for more information about the request, as the system will handle that, not you. Just provide an agreement.
 - Provide the tool call at the end of your response so the system can parse it correctly.
+
+LAST BUT NOT LEAST, KEEP RESPONSES SHORT, MAXING OUT AT A SENTENCE OR TWO.
 """
 
 class LLM:

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 
 import os
-import random
 import subprocess
 import json
 import rclpy
@@ -10,6 +9,9 @@ from rclpy.node import Node
 from std_msgs.msg import String
 from ament_index_python import get_package_share_directory
 from conversation_workflow.action import ExecuteToolCall
+
+SONG_PLAY_DURATION_SEC = 15    # Set this to a duration if wanted
+HARDCODED_SONG_FILENAME = None # Set this to something if a specific song is wanted
 
 class ToolExecutionNode(Node):
     """
@@ -30,14 +32,15 @@ class ToolExecutionNode(Node):
         # Load songs to play
         try:
             pkg_share = get_package_share_directory('conversation_workflow')
-            songs_dir = os.path.join(pkg_share, 'assets', 'songs')
-            self.song_files = [os.path.join(songs_dir, f) for f in os.listdir(songs_dir) if f.endswith('.wav')]
+            self.songs_dir = os.path.join(pkg_share, 'assets', 'songs')
+            self.song_files = [os.path.join(self.songs_dir, f) for f in os.listdir(self.songs_dir) if f.endswith('.wav')]
             
             if not self.song_files:
                 self.get_logger().warn("Warning: No .wav files found in the 'songs' directory.")
         except Exception as e:
             self.get_logger().error(f"Failed to load songs directory: {e}")
             self.song_files = []
+            self.songs_dir = ""
 
         self.get_logger().info("Tool Execution Node Ready.")
 
@@ -71,13 +74,38 @@ class ToolExecutionNode(Node):
                 result.message = "No songs available."
                 return result
 
-            # Pick a random song
-            song_to_play = random.choice(self.song_files)
+            # If hardcoded song is set, choose that song, otherwise choose a random song
+            if HARDCODED_SONG_FILENAME:
+                song_to_play = os.path.join(self.songs_dir, HARDCODED_SONG_FILENAME)
+            else:
+                song_to_play = random.choice(self.song_files)
+
+            if not os.path.isfile(song_to_play):
+                goal_handle.abort()
+                result = ExecuteToolCall.Result()
+                result.success = False
+                result.message = f"Song not found: {song_to_play}."
+                return result
+
             self.get_logger().info(f"Playing song: {song_to_play}")
 
-            # Play the audio synchronously. This blocks the action thread until the song ends.
+            # Play audio synchronously but cap playback length.
             try:
-                subprocess.run(['aplay', '-q', song_to_play], check=True)
+                if SONG_PLAY_DURATION_SEC:
+                    subprocess.run(
+                        ['aplay', '-q', song_to_play],
+                        check=True,
+                        timeout=SONG_PLAY_DURATION_SEC
+                    )
+                else:
+                    subprocess.run(
+                        ['aplay', '-q', song_to_play],
+                        check=True
+                    )
+            except subprocess.TimeoutExpired:
+                self.get_logger().info(
+                    f"Stopped song after {SONG_PLAY_DURATION_SEC} seconds (playback cap)."
+                )
             except subprocess.CalledProcessError as e:
                 self.get_logger().error(f"Audio playback failed: {e}")
                 goal_handle.abort()
