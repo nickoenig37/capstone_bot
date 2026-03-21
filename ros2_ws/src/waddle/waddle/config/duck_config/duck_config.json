@@ -5,8 +5,8 @@
     "expression_features": {
         "eyes": true,
         "projector": true,
-        "antennas": false,
-        "speaker": false,
+        "antennas": true,
+        "speaker": true,
         "microphone": false,
         "camera": false
     },

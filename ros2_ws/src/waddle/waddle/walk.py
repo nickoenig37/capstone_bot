@@ -40,6 +40,7 @@ class RLWalk:
         duck_config_path: str = "./config/duck_config/duck_config.json",
         polynomial_coefficients_path: str = "./config/model/polynomial_coefficients.pkl",
         emotes_path: str = "./config/emotes",
+        sounds_path: str = "./config/sounds",
         serial_port: str = "/dev/ttyACM0",
         control_freq: float = 50,
         pid=[30, 0, 0],
@@ -136,7 +137,7 @@ class RLWalk:
             self.projector = Projector()
         if self.duck_config.speaker:
             self.sounds = Sounds(
-                volume=1.0, sound_directory="../mini_bdx_runtime/assets/"
+                volume=1.0, sound_directory=sounds_path
             )
         if self.duck_config.antennas:
             self.antennas = Antennas()
@@ -240,6 +241,60 @@ class RLWalk:
 
         print(f"Emote requested: {emote_name}")
         return True, f"Queued emote '{emote_name}'"
+
+    def request_sound(self, sound_name):
+        """
+        Play a named sound through the speaker component.
+        """
+        if not self.duck_config.speaker:
+            return False, "Speaker is disabled in duck config"
+
+        if not isinstance(sound_name, str) or not sound_name.strip():
+            return False, "Sound name is required"
+
+        self.sounds.play(sound_name.strip())
+        return True, f"Played sound '{sound_name.strip()}'"
+
+    def request_picture(self):
+        """
+        Trigger picture feedback: camera shutter sound and a brief projector flicker.
+        """
+        if not self.duck_config.speaker:
+            return False, "Speaker is disabled in duck config"
+        if not self.duck_config.projector:
+            return False, "Projector is disabled in duck config"
+
+        self.sounds.play("camera.wav")
+
+        # Quick on/off flicker sequence to simulate capture feedback.
+        for _ in range(2):
+            self.projector.switch()
+            time.sleep(0.08)
+            self.projector.switch()
+
+            time.sleep(0.25)
+
+            self.projector.switch()
+            time.sleep(0.08)
+            self.projector.switch()
+
+            time.sleep(0.10)
+
+            self.projector.switch()
+            time.sleep(0.08)
+            self.projector.switch()
+
+            self.projector.switch()
+            time.sleep(0.08)
+            self.projector.switch()
+
+            time.sleep(0.25)
+
+            self.projector.switch()
+            time.sleep(0.08)
+            self.projector.switch()            
+
+        return True, "Picture feedback triggered"
 
     def step(self):
         if self._stopped:

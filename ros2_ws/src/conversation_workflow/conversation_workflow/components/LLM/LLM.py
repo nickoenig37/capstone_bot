@@ -105,6 +105,17 @@ class LLM:
                 {
                     "type": "function",
                     "function": {
+                        "name": "take_picture",
+                        "description": "Take a picture.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {}
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
                         "name": "exit_conversation",
                         "description": "End the conversation.",
                         "parameters": {

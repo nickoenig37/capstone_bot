@@ -48,7 +48,7 @@ class Sounds:
 
 # Example usage
 if __name__ == "__main__":
-    sound_player = Sounds(1.0, "../assets/")
+    sound_player = Sounds(1.0, "../config/sounds/")
     time.sleep(1)
     while True:
         # sound_player.play_random_sound()

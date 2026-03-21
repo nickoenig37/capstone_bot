@@ -7,6 +7,7 @@ import rclpy
 from rclpy.action import ActionServer
 from rclpy.node import Node
 from std_msgs.msg import String
+from std_msgs.msg import Empty
 from ament_index_python import get_package_share_directory
 from conversation_workflow.action import ExecuteToolCall
 
@@ -28,6 +29,8 @@ class ToolExecutionNode(Node):
             self.execute_callback
         )
         self._walk_emote_pub = self.create_publisher(String, '/walk/request_emote', 10)
+        self._sound_pub = self.create_publisher(String, '/walk/request_sound', 10)
+        self._picture_pub = self.create_publisher(Empty, '/walk/request_picture', 10)
 
         # Load songs to play
         try:
@@ -125,6 +128,11 @@ class ToolExecutionNode(Node):
             emote_msg.data = emote_name
             self._walk_emote_pub.publish(emote_msg)
             self.get_logger().info(f"Requested walk emote: {emote_name}")
+        elif tool_name == "take_picture":
+            picture_msg = Empty()
+            self._picture_pub.publish(picture_msg)
+
+            self.get_logger().info("Requested picture to be taken")
 
         # Mark the action as successfully completed
         goal_handle.succeed()
