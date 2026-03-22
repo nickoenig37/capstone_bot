@@ -37,7 +37,11 @@ class ToolExecutionNode(Node):
         try:
             pkg_share = get_package_share_directory('conversation_workflow')
             self.songs_dir = os.path.join(pkg_share, 'assets', 'songs')
-            self.song_files = [os.path.join(self.songs_dir, f) for f in os.listdir(self.songs_dir) if f.endswith('.wav')]
+            self.song_files = {}
+            for f in os.listdir(self.songs_dir):
+                if f.endswith('.wav'):
+                    song_name = os.path.splitext(f)[0]  # Get the filename without extension
+                    self.song_files[song_name] = os.path.join(self.songs_dir, f)
             
             if not self.song_files:
                 self.get_logger().warn("Warning: No .wav files found in the 'songs' directory.")
@@ -60,6 +64,18 @@ class ToolExecutionNode(Node):
                 return value.strip()
         return ""
 
+    def _extract_song_name(self, args: dict) -> str:
+        """
+        Extract a song name from tool args using common key variants.
+        This is in case the LLM chooses a different key for the song name
+        than what was specified.
+        """
+        for key in ("song", "song_name", "name"):
+            value = args.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+        return ""
+
     def execute_callback(self, goal_handle):
         """
         Callback to execute the requested tool.
@@ -71,18 +87,19 @@ class ToolExecutionNode(Node):
 
         # Specify the behaviour for each tool based on the tool name
         if tool_name == "play_song":
-            if not self.song_files:
+            song_name = self._extract_song_name(args)
+            if not song_name:
                 goal_handle.abort()
                 result = ExecuteToolCall.Result()
                 result.success = False
-                result.message = "No songs available."
+                result.message = "No song was specified in tool_args."
                 return result
 
             # If hardcoded song is set, choose that song, otherwise choose a random song
             if HARDCODED_SONG_FILENAME:
                 song_to_play = os.path.join(self.songs_dir, HARDCODED_SONG_FILENAME)
             else:
-                song_to_play = random.choice(self.song_files)
+                song_to_play = self.song_files.get(song_name)
 
             if not os.path.isfile(song_to_play):
                 goal_handle.abort()

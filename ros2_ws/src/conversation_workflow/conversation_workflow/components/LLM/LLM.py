@@ -76,10 +76,28 @@ class LLM:
                     "type": "function",
                     "function": {
                         "name": "play_song",
-                        "description": "Play a song only when the user explicitly asks for music, a song, or singing, or when the user clearly confirms yes after you offered a song. If you are asking whether they want a song, do not call this yet. If your spoken text says you are playing a song now, call this in that same turn. Always provide one short spoken acknowledgment sentence before the tool metadata, and do not produce a silent tool-only turn.",
+                        "description": "Play a song only when the user explicitly asks for music, a song, or singing, or when the user clearly confirms yes after you offered a song. If you are asking whether they want a song, do not call this yet. If your spoken text says you are playing a song now, call this in that same turn.",
                         "parameters": {
                             "type": "object",
-                            "properties": {}
+                            "properties": {
+                                "song_name": {
+                                    "type": "string",
+                                    "enum": [
+                                        "cantina_band",
+                                        "come_and_get_your_love",
+                                        "im_a_believer",
+                                        "im_gonna_be_(500_miles)",
+                                        "imperial_march",
+                                        "life_is_a_highway",
+                                        "mah_na_mah_na",
+                                        "send_me_on_your_way",
+                                        "you_make_my_dreams",
+                                    ],
+                                    "description": "The specific song to play."
+                                }
+                            },
+                            "required": ["song_name"],
+                            "additionalProperties": False
                         }
                     }
                 },
@@ -100,7 +118,7 @@ class LLM:
                                         "shake_head",
                                         "tilt_head"
                                     ],
-                                    "description": "The specific emote to perform. Use 'look_down' for sadness, shame, or deep thought. Use 'neck_dance' for extreme excitement, joy, or celebration. Use 'nod_head' for agreement or understanding. Use 'shake_head' for disagreement, disappointment, or disbelief. Use 'tilt_head' for confusion, curiosity, or inquisitiveness."
+                                    "description": "The specific emote to perform."
                                 }
                             },
                             "required": ["emote_name"],
