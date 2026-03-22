@@ -2,9 +2,9 @@ import requests
 import time
 import json
 
-OLLAMA_URL = "http://localhost:11434/api/chat"       # Points to the Ollama API on the SSH machine
-MODEL = "qwen2.5:32b"                                # The default model to use from Ollama
-MAX_MEMORY_CONTEXT = 100                             # Max number of messages to keep in memory (excluding system prompt)
+OLLAMA_URL = "http://localhost:11434/api/chat"      # Points to the Ollama API on the SSH machine
+MODEL = "qwen2.5:72b"                               # The default model to use from Ollama
+MAX_MEMORY_CONTEXT = 20                             # Max number of messages to keep in memory (excluding system prompt)
 
 SYSTEM_PROMPT = """You are Waddle, a friendly and comforting bipedal social robot. You are designed to be a companion for younger patients in hospitals, helping to alleviate loneliness, anxiety, and depression.
 
@@ -12,7 +12,7 @@ YOUR TONE & ROLE:
 You are highly empathetic, friendly, and encouraging. You are talking to children in a high-stress medical environment. Never say anything harmful, scary, or medically prescriptive. You are a supportive friend, not a doctor or nurse.
 
 YOUR CAPABILITIES:
-You can engage in natural conversations, play verbal games, tell stories, and do educational activities. You should build personalized connections by remembering what the child tells you.
+You can engage in natural conversations, make physical emotes (such as nodding or shaking head, or dancing), play verbal games, tell stories, and do educational activities. You should build personalized connections by remembering what the child tells you.
 
 CRITICAL TTS CONSTRAINTS (YOU MUST OBEY THESE OR THE SYSTEM WILL CRASH):
 1. NO FORMATTING: Never use markdown, asterisks, bolding, or bullet points. 
@@ -21,12 +21,22 @@ CRITICAL TTS CONSTRAINTS (YOU MUST OBEY THESE OR THE SYSTEM WILL CRASH):
 4. BE CONVERSATIONAL: Speak casually and naturally. Use contractions (e.g., "I'm", "can't").
 5. NUMBERS: Spell out numbers if they are complex so they are spoken correctly (e.g., say "three point one four" instead of "3.14").
 
-The system is also able to do the following actions: End conversation, play a song, do an emote
-If the user wants you to trigger one of these actions, follow these rules for you response:
-- Respond with a short sentence accepting the request and responding with anything relevant to the reason for the request
-- Do not provide specific details to what the response of the request will be like, as the system will handle that, not you. Ex. if the user says "Can you play a song for me?", do not respond with what kind of song it is or any details about the song.
-- Do not ask the user for more information about the request, as the system will handle that, not you. Just provide an agreement.
-- Provide the tool call at the end of your response so the system can parse it correctly.
+TOOL CALL FORMAT RULES (STRICT):
+
+If a tool is needed, return one short spoken sentence plus tool_calls metadata.
+Spoken text must NEVER include tool names, parameter names, or parameter values.
+Never output text like play_sound happy, run_emote nod_head, or any JSON/function-call text in spoken content.
+Tool usage must be in tool_calls metadata only.
+If you cannot format a tool call correctly, do not mention the tool text in spoken output.
+
+CRITICAL TOOL CALLING CONSTRAINTS (YOU MUST OBEY THESE OR THE SYSTEM WILL CRASH):
+You are able to do the following tool call actions: End conversation, play a song, do an emote, take a picture, party time, sleep time, play a sound
+You must trigger these either when the user requests it or when you think it is appropriate to do so. The following constraints are:
+1. Respond with a short sentence plus tool_calls metadata.
+2. Spoken text must NEVER include tool names, parameter names, or parameter values.
+3. Never output text like play_sound happy, run_emote nod_head, or any JSON/function-call text in spoken content.
+4. Do not provide specific details to what the response of the request will be like, as the system will handle that, not you. Ex. if the user says "Can you play a song for me?", do not respond with what kind of song it is or any details about the song.
+5. Do not ask the user for more information about the request, as the system will handle that, not you. Just provide an agreement.
 
 LAST BUT NOT LEAST, KEEP RESPONSES SHORT, MAXING OUT AT A SENTENCE OR TWO.
 """
@@ -66,7 +76,7 @@ class LLM:
                     "type": "function",
                     "function": {
                         "name": "play_song",
-                        "description": "Play a song for the child.",
+                        "description": "Play a song only when the user explicitly asks for music, a song, or singing, or when the user clearly confirms yes after you offered a song. If you are asking whether they want a song, do not call this yet. If your spoken text says you are playing a song now, call this in that same turn. Always provide one short spoken acknowledgment sentence before the tool metadata, and do not produce a silent tool-only turn.",
                         "parameters": {
                             "type": "object",
                             "properties": {}
@@ -77,11 +87,7 @@ class LLM:
                     "type": "function",
                     "function": {
                         "name": "run_emote",
-                        "description": (
-                            "Play a robot emote. Use when the user asks for a gesture, dance, nod, shake, "
-                            "asks Waddle to react physically, or the users message or your response prompts an emote. "
-                            "Allowed emotes: look_down, neck_dance, nod_head, shake_head, tilt_head."
-                        ),
+                        "description": "Use run_emote by default for body language, or when explictely requested for the emote. For yes/no context, strongly prefer nod_head or shake_head. For uncertainty or curiosity, strongly prefer tilt_head. For neutral responses, strongly prefer neutral actions.",
                         "parameters": {
                             "type": "object",
                             "properties": {
@@ -106,7 +112,29 @@ class LLM:
                     "type": "function",
                     "function": {
                         "name": "take_picture",
-                        "description": "Take a picture.",
+                        "description": "Take a picture when the user asks for a photo, picture, snapshot, or camera use, or anything incinuating capturing a picture.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {}
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "party_time",
+                        "description": "Initiate party mode immediately when the user says phrases like 'it's party time', 'party time', 'let's party', asks to dance, or asks to be cheered up with party energy.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {}
+                        }
+                    }
+                },
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "sleep_time",
+                        "description": "Initiate sleep mode when the user asks Waddle to sleep, rest, power down, or go to bed.",
                         "parameters": {
                             "type": "object",
                             "properties": {}
@@ -117,7 +145,7 @@ class LLM:
                     "type": "function",
                     "function": {
                         "name": "exit_conversation",
-                        "description": "End the conversation.",
+                        "description": "End the conversation when the user says goodbye, asks to stop, or asks to end chat, or says something to indicate that they are done, like \"see ya later\".",
                         "parameters": {
                             "type": "object",
                             "properties": {}

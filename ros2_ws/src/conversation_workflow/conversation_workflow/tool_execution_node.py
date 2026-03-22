@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import random
 import os
 import subprocess
 import json
@@ -11,7 +12,7 @@ from std_msgs.msg import Empty
 from ament_index_python import get_package_share_directory
 from conversation_workflow.action import ExecuteToolCall
 
-SONG_PLAY_DURATION_SEC = 15    # Set this to a duration if wanted
+SONG_PLAY_DURATION_SEC = 30    # Set this to a duration if wanted
 HARDCODED_SONG_FILENAME = None # Set this to something if a specific song is wanted
 
 class ToolExecutionNode(Node):

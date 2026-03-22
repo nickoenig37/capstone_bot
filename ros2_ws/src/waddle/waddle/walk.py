@@ -242,19 +242,6 @@ class RLWalk:
         print(f"Emote requested: {emote_name}")
         return True, f"Queued emote '{emote_name}'"
 
-    def request_sound(self, sound_name):
-        """
-        Play a named sound through the speaker component.
-        """
-        if not self.duck_config.speaker:
-            return False, "Speaker is disabled in duck config"
-
-        if not isinstance(sound_name, str) or not sound_name.strip():
-            return False, "Sound name is required"
-
-        self.sounds.play(sound_name.strip())
-        return True, f"Played sound '{sound_name.strip()}'"
-
     def request_picture(self):
         """
         Trigger picture feedback: camera shutter sound and a brief projector flicker.

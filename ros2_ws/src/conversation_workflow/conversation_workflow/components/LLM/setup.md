@@ -26,6 +26,7 @@ ssh <YOUR MACID>@<SERVER NAME>.cas.mcmaster.ca
 3. Find which GPU you want to use. We need to use a GPU that isn't currently being used by other students:
     - `nvidia-smi` prints out info of each GPU and the active running processes. Each GPU will have a percentage of how much it is being used, and each process will say which GPU it utilizes
     - Find a GPU that has 0% usage and is not being used by any processes! Keep this number for the next step
+    - IMPORTANT: We need to use 2 GPUs for our use case, so find two!
 
 ```bash
 nvidia-smi
@@ -75,10 +76,11 @@ Example output: The processes show that all GPUs 0, 1, 2 and 3 are being used
     - `nohup env` sets this command to run in the background, meaning you can close the terminal/ssh and it will still run
     - `OLLAMA_HOST=127.0.0.1:11500` sets the port of the ollama server
     - `CUDA_VISIBLE_DEVICES` sets the GPU that the ollama server must use. Use the GPU number found from the last step. Not setting this will try to use ALL GPUs
+    - Ex. `CUDA_VISIBLE_DEVICES=1,2`
     - The expected output is something like `[1] 289108`, but this does not tell you whether it worked or not
 
 ```bash
-nohup env OLLAMA_HOST=127.0.0.1:11500 CUDA_VISIBLE_DEVICES=<GPU NUMBER> ollama serve > ollama.log 2>&1 &
+nohup env OLLAMA_KEEP_ALIVE=-1m OLLAMA_HOST=127.0.0.1:11500 CUDA_VISIBLE_DEVICES=<GPU NUMBER> ollama serve > ollama.log 2>&1 &
 ```
 
 5. Check that it worked by the two following steps:
@@ -88,7 +90,13 @@ nohup env OLLAMA_HOST=127.0.0.1:11500 CUDA_VISIBLE_DEVICES=<GPU NUMBER> ollama s
 6. Download the LLM model that Waddle uses. SKIP IF YOU HAVE DONE THIS ALREADY:
 
 ```bash
-OLLAMA_HOST=127.0.0.1:11500 ollama pull llama3.2
+OLLAMA_HOST=127.0.0.1:11500 ollama pull qwen2.5:72b
+```
+
+7. Send a warmup command to warmup the LLM as it needs to load the model for the first request. After this, the model will stay warmed up at all times
+
+```bash
+curl -X POST http://localhost:11500/api/generate -d '{"model": "qwen2.5:72b"}'
 ```
 
 7. On the Nano, run the following command to create an ssh tunnel:
@@ -117,3 +125,10 @@ nvidia-smi
 ```bash
 pkill -u $(whoami) ollama
 ```
+
+11. An example usage in the SSH to test it
+`OLLAMA_HOST=127.0.0.1:11500 ollama run qwen2.5:72b --verbose`
+
+Extra notes:
+- qwen2.5:72b works quick enough on 2 GPUs, but its tool following isn't as good.
+- llama3.3:70b works quick enough on 4 GPUs, and its tool following is quite good.

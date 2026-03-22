@@ -37,7 +37,6 @@ class WalkNode(Node):
 
         # Accept emote, sound, and picture requests from other nodes via a topic
         self.emote_request_sub = self.create_subscription(String, "/walk/request_emote", self._on_emote_request, 10)
-        self.sound_request_sub = self.create_subscription(String, "/walk/request_sound", self._on_sound_request, 10)
         self.picture_request_sub = self.create_subscription(Empty, "/walk/request_picture", self._on_picture_request, 10)
 
         self.get_logger().info("walk_node started")
@@ -50,15 +49,6 @@ class WalkNode(Node):
             self.get_logger().info(f"Emote request accepted: {emote_name}")
         else:
             self.get_logger().warn(f"Emote request rejected: {reason}")
-
-    def _on_sound_request(self, msg: String):
-        sound_name = msg.data.strip()
-        accepted, reason = self.walk.request_sound(sound_name)
-
-        if accepted:
-            self.get_logger().info(f"Sound request accepted: {sound_name}")
-        else:
-            self.get_logger().warn(f"Sound request rejected: {reason}")
 
     def _on_picture_request(self, _: Empty):
         accepted, reason = self.walk.request_picture()
