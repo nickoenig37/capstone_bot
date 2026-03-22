@@ -6,6 +6,8 @@ from std_msgs.msg import Bool
 import pyaudio
 import numpy as np
 import os
+import random
+import subprocess
 from collections import deque
 from enum import Enum, auto
 from ament_index_python.packages import get_package_share_directory
@@ -24,6 +26,7 @@ SILENCE_TIMEOUT = 2                     # Number of seconds of silence after wak
 SPEECH_TIMEOUT = 10                     # Number of seconds of continuous speech before VAD is terminated
 FOLLOW_UP_TIMEOUT = 10                  # Number of seconds to wait for user's follow up after robot's response before needing wake word again
 CHUNK_DURATION_SEC = CHUNK_SIZE / RATE  # Number of seconds each audio chunk runs for, used to track total speech/silence duration per chunk
+CONVERSATION_SOUND_CHANCE = 0.5        # Probability of playing a random conversation sound when the user stops speaking
 
 # Defines the different states of the Audio Capture Node
 class AudioState(Enum):
@@ -52,6 +55,18 @@ class AudioCaptureNode(Node):
         pkg_share = get_package_share_directory('conversation_workflow')
         model_path = os.path.join(pkg_share, 'components', 'wake_word', MODEL_PATH)
 
+        # Load optional conversation sounds used between turns.
+        sounds_dir = os.path.join(pkg_share, 'assets', 'conversation_sounds')
+        try:
+            self.conversation_sound_files = [
+                os.path.join(sounds_dir, f)
+                for f in os.listdir(sounds_dir)
+                if f.endswith('.wav')
+            ]
+        except Exception as e:
+            self.get_logger().warn(f"Could not load conversation sounds: {e}")
+            self.conversation_sound_files = []
+
         # Initialize the wake word engine and the voice activity detector
         self.wake_engine = WakeWord(model_path=model_path)
         self.vad_engine = VoiceActivityDetector()
@@ -66,6 +81,7 @@ class AudioCaptureNode(Node):
         self.speech_duration_sec = 0.0
         self.silence_duration_sec = 0.0
         self.follow_up_duration_sec = 0.0
+        self.is_first_utterance_after_wake = False
 
         # Audio Stream
         self.p = pyaudio.PyAudio()
@@ -118,6 +134,7 @@ class AudioCaptureNode(Node):
                 
                 # Transition to the RECORDING_SPEECH state to start capturing the user's speech after the wake word
                 self.state = AudioState.RECORDING_SPEECH
+                self.is_first_utterance_after_wake = True
 
                 # Reset timers when recording speech starts
                 self.speech_duration_sec = 0.0
@@ -145,18 +162,24 @@ class AudioCaptureNode(Node):
             if status == "end":
                 self.get_logger().info("Silence detected. Shipping audio to STT server...")
                 self.send_to_stt()
+                self.maybe_play_conversation_sound()
+                self.is_first_utterance_after_wake = False
                 self.state = AudioState.WAITING_FOR_STT
 
             # If user has not said anything for SILENCE_TIMEOUT seconds after saying the wake word, initiate STT request to avoid infinite recording
             elif status == "silence" and self.silence_duration_sec >= SILENCE_TIMEOUT:
                 self.get_logger().info("Silence timeout reached. Shipping audio to STT server...")
                 self.send_to_stt()
+                self.maybe_play_conversation_sound()
+                self.is_first_utterance_after_wake = False
                 self.state = AudioState.WAITING_FOR_STT
 
             # If user has been speaking for SPEECH_TIMEOUT seconds without stopping, initiate STT request to avoid infinite recording
             elif self.speech_duration_sec >= SPEECH_TIMEOUT:
                 self.get_logger().info("Speech timeout reached. Shipping audio to STT server...")
                 self.send_to_stt()
+                self.maybe_play_conversation_sound()
+                self.is_first_utterance_after_wake = False
                 self.state = AudioState.WAITING_FOR_STT
 
         # If the node has already spoken and is now waiting for the next response, listen until something is said or timeout is reached
@@ -212,6 +235,24 @@ class AudioCaptureNode(Node):
         future = self.stt_client.call_async(req)
         future.add_done_callback(self.stt_callback)
 
+    def maybe_play_conversation_sound(self):
+        """
+        Plays a random conversation sound with a fixed probability after speech capture ends.
+        It is skipped for the first utterance immediately after wake word detection.
+        """
+        if self.is_first_utterance_after_wake or not self.conversation_sound_files or random.random() >= CONVERSATION_SOUND_CHANCE:
+            return
+
+        sound_to_play = random.choice(self.conversation_sound_files)
+        try:
+            subprocess.run(
+                ['aplay', '-q', sound_to_play],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL
+            )
+        except Exception as e:
+            self.get_logger().warn(f"Failed to play conversation sound: {e}")
+
     def stt_callback(self, future):
         """
         Callback function that is called when the STT service responds. It checks if the response indicates success,
@@ -259,6 +300,7 @@ class AudioCaptureNode(Node):
         """
         self.ring_buffer.clear()
         self.speech_frames.clear()
+        self.is_first_utterance_after_wake = False
         self.state = AudioState.WAITING_FOR_WAKE
         self.get_logger().info("Ready for next interaction.")
 
