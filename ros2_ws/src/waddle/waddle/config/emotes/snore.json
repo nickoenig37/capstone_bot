@@ -1,0 +1,29 @@
+[
+    {
+        "duration": 2,
+        "joints": {
+            "neck_pitch": -0.499,
+            "head_pitch": -0.68,
+            "left_hip_pitch": -0.75,
+            "right_hip_pitch": 0.75
+        }
+    },
+    {
+        "duration": 9,
+        "joints": {
+            "neck_pitch": -0.499,
+            "head_pitch": -0.68,
+            "left_hip_pitch": -0.75,
+            "right_hip_pitch": 0.75
+        }
+    },
+    {
+        "duration": 1,
+        "joints": {
+            "neck_pitch": 0,
+            "head_pitch": 0,
+            "left_hip_pitch": -0.63,
+            "right_hip_pitch": 0.635
+        }
+    }
+]

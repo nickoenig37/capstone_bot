@@ -40,7 +40,12 @@ class Sounds:
         if not self.ok:
             print("Sounds not initialized properly.")
             return
-        sound_name = random.choice(list(self.sounds.keys()))
+        excluded_sounds = {"snoring.wav", "camera.wav"}
+        available_sounds = [s for s in self.sounds.keys() if s not in excluded_sounds]
+        if not available_sounds:
+            print("No available sounds after excluding snoring.wav and camera.wav")
+            return
+        sound_name = random.choice(available_sounds)
         self.sounds[sound_name].play()
 
     def play_happy(self):

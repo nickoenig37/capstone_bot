@@ -283,6 +283,34 @@ class RLWalk:
 
         return True, "Picture feedback triggered"
 
+    def request_party_time(self):
+        """
+        Trigger party time: play a sound and activate a light pattern for 30 seconds.
+        """
+        if not self.duck_config.speaker:
+            return False, "Speaker is disabled in duck config"
+        if not self.duck_config.projector:
+            return False, "Projector is disabled in duck config"
+
+        
+
+        return True, "Party time triggered"
+
+    def request_sleep(self, sleep_command):
+        """
+        Trigger sleep mode: play a sound and go limp for a specified duration.
+        """
+        if not self.duck_config.speaker:
+            return False, "Speaker is disabled in duck config"
+
+        self.sounds.play("snoring.wav")
+        if self.duck_config.eyes:
+            self.eyes.stop()
+        if self.duck_config.projector:
+            self.projector.stop()
+        
+        return True, "Sleep mode triggered"
+
     def step(self):
         if self._stopped:
             return False

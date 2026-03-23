@@ -117,12 +117,21 @@ class HWI:
 
     def set_position_all(self, joints_positions):
         """
-        joints_positions is a dictionary with joint names as keys and joint positions as values
-        Warning: expects radians
+        Sets positions for all joints. Unspecified joints use their init_pos.
+        joints_positions: dictionary with joint names as keys and joint positions as values (in radians)
         """
-        ids_positions = self.init_pos.copy()
-        for joint, position in joints_positions.items():
-            ids_positions[joint] = position + self.joints_offsets[joint]
+        # Start with all joints at their initial positions
+        ids_positions = {}
+        
+        for joint_name in self.joints.keys():
+            # Use provided position, or fall back to init_pos
+            if joint_name in joints_positions:
+                position = joints_positions[joint_name]
+            else:
+                position = self.init_pos[joint_name]
+            
+            # Apply offset to the position
+            ids_positions[joint_name] = position + self.joints_offsets[joint_name]
 
         self.io.write_goal_position(
             list(self.joints.values()), list(ids_positions.values())

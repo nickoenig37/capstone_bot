@@ -32,6 +32,8 @@ class ToolExecutionNode(Node):
         self._walk_emote_pub = self.create_publisher(String, '/walk/request_emote', 10)
         self._sound_pub = self.create_publisher(String, '/walk/request_sound', 10)
         self._picture_pub = self.create_publisher(Empty, '/walk/request_picture', 10)
+        self._party_pub = self.create_publisher(Empty, '/walk/request_party_time', 10)
+        self._sleep_pub = self.create_publisher(String, '/walk/request_sleep', 10)
 
         # Load songs to play
         try:
@@ -150,7 +152,24 @@ class ToolExecutionNode(Node):
             picture_msg = Empty()
             self._picture_pub.publish(picture_msg)
 
-            self.get_logger().info("Requested picture to be taken")
+            self.get_logger().info("Requested picture to be taken.")
+        elif tool_name == "party_time":
+            party_msg = Empty()
+            self._party_pub.publish(party_msg)
+
+            self.get_logger().info("Requested party time.")
+
+            song_to_play = self.song_files.get("staying_alive")
+            subprocess.run(
+                ['aplay', '-q', song_to_play],
+                check=True
+            )
+        elif tool_name == "sleep":
+            sleep_msg = String()
+            sleep_msg.data = "start_sleep"
+            self._sleep_pub.publish(sleep_msg)
+
+            self.get_logger().info("Requested sleep.")
 
         # Mark the action as successfully completed
         goal_handle.succeed()

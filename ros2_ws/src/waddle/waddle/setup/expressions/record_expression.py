@@ -84,7 +84,7 @@ if __name__ == "__main__":
         "--expression_dir",
         type=str,
         required=False,
-        default="../../config/expressions/",
+        default="../../config/emotes/",
     )
     parser.add_argument("--expression_name", type=str, required=True)
     args = parser.parse_args()
