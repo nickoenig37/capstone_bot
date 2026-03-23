@@ -4,8 +4,8 @@
         "joints": {
             "neck_pitch": -0.499,
             "head_pitch": -0.68,
-            "left_hip_pitch": -0.75,
-            "right_hip_pitch": 0.75
+            "left_hip_pitch": -1,
+            "right_hip_pitch": 1
         }
     },
     {
@@ -13,8 +13,8 @@
         "joints": {
             "neck_pitch": -0.499,
             "head_pitch": -0.68,
-            "left_hip_pitch": -0.75,
-            "right_hip_pitch": 0.75
+            "left_hip_pitch": -1,
+            "right_hip_pitch": 1
         }
     },
     {

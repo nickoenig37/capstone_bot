@@ -13,6 +13,10 @@ class Projector:
         self.project.value = False  # Start with the projector off
         self.on = False
 
+    def set_projector(self, state: bool):
+        self.on = state
+        self.project.value = self.on
+
     def switch(self):
         self.on = not self.on
 

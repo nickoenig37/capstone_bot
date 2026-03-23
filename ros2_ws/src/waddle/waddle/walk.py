@@ -55,6 +55,12 @@ class RLWalk:
         self.duck_config = DuckConfig(config_json_path=duck_config_path)
         self.emotes_path = emotes_path
         self.pending_emote_path = None
+        self.pending_emote_blocking = False
+        self.current_emote_blocking = False
+        self.current_emote_hold_pose = None
+        self.sleep_restore_deadline = None
+        self._prev_eye_blinking = None
+        self._prev_projector_state = None
 
         self.commands = commands
         self.pitch_bias = pitch_bias
@@ -227,17 +233,24 @@ class RLWalk:
             joint_names = list(self.hwi.joints.keys())
             current_pos_dict = dict(zip(joint_names, current_pos_array))
             self.emote_manager.play(self.pending_emote_path, current_pos_dict)
+            self.current_emote_blocking = self.pending_emote_blocking
+            self.current_emote_hold_pose = current_pos_dict.copy() if self.pending_emote_blocking else None
+            self.pending_emote_blocking = False
 
-    def request_emote(self, emote_name):
+    def request_emote(self, emote_name, blocking=False):
         """
         Sets emote to the next pending emote to be played in the control loop.
         It is designed this way to allow the ROS node to allow other nodes to request emotes.
         """
+        if self.emote_manager.playing or self.pending_emote_path is not None:
+            return False, "Another emote is already queued or playing"
+
         emote_file = os.path.join(self.emotes_path, f"{emote_name}.json")
         if not os.path.exists(emote_file):
             return False, f"Emote file does not exist: {emote_file}"
 
         self.pending_emote_path = emote_file
+        self.pending_emote_blocking = blocking
 
         print(f"Emote requested: {emote_name}")
         return True, f"Queued emote '{emote_name}'"
@@ -296,24 +309,54 @@ class RLWalk:
 
         return True, "Party time triggered"
 
-    def request_sleep(self, sleep_command):
+    def request_sleep(self):
         """
         Trigger sleep mode: play a sound and go limp for a specified duration.
         """
         if not self.duck_config.speaker:
             return False, "Speaker is disabled in duck config"
 
+        accepted, reason = self.request_emote("snore", blocking=True)
+        if not accepted:
+            return False, reason
+
         self.sounds.play("snoring.wav")
+
         if self.duck_config.eyes:
-            self.eyes.stop()
+            self._prev_eye_blinking = self.eyes.is_blinking
+            self.eyes.is_blinking = False
+            self.eyes._set_eyes(False)
+
         if self.duck_config.projector:
-            self.projector.stop()
-        
+            self._prev_projector_state = self.projector.on
+            self.projector.set_projector(False)
+
+        self.sleep_restore_deadline = time.time() + 12.0
+
         return True, "Sleep mode triggered"
+
+    def _restore_sleep_visuals_if_due(self):
+        if self.sleep_restore_deadline is None or time.time() < self.sleep_restore_deadline:
+            return
+
+        if self.duck_config.eyes:
+            if self._prev_eye_blinking is not None:
+                self.eyes.is_blinking = self._prev_eye_blinking
+            self.eyes._set_eyes(True)
+            self._prev_eye_blinking = None
+
+        if self.duck_config.projector:
+            if self._prev_projector_state is not None:
+                self.projector.set_projector(self._prev_projector_state)
+            self._prev_projector_state = None
+
+        self.sleep_restore_deadline = None
 
     def step(self):
         if self._stopped:
             return False
+
+        self._restore_sleep_visuals_if_due()
 
         if self.pending_emote_path is not None:
             self.play_pending_emote()
@@ -347,7 +390,7 @@ class RLWalk:
 
             if self.buttons.dpad_left.triggered:
                 if self.emotes_active:
-                    self.request_emote("nod_head")
+                    self.request_sleep()
                 elif self.duck_config.eyes:
                     self.eyes.toggle_blinking()
                     print(f"Blinking toggled: {self.eyes.is_blinking}")
@@ -433,11 +476,21 @@ class RLWalk:
 
         # Check if an emote is playing and overwrite specific joints.
         if self.emote_manager.playing:
+            if self.current_emote_blocking:
+                if self.current_emote_hold_pose is not None:
+                    action_dict = self.current_emote_hold_pose.copy()
+                else:
+                    action_dict = make_action_dict(self.init_pos.copy(), list(self.hwi.joints.keys()))
+
             dt = 1.0 / self.control_freq
             emote_overrides = self.emote_manager.step(dt, action_dict)
 
             for joint_name, position in emote_overrides.items():
                 action_dict[joint_name] = position
+
+            if not self.emote_manager.playing:
+                self.current_emote_blocking = False
+                self.current_emote_hold_pose = None
 
         self.hwi.set_position_all(action_dict)
 

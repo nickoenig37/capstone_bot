@@ -39,7 +39,7 @@ class WalkNode(Node):
         self.emote_request_sub = self.create_subscription(String, "/walk/request_emote", self._on_emote_request, 10)
         self.picture_request_sub = self.create_subscription(Empty, "/walk/request_picture", self._on_picture_request, 10)
         self.party_time_request_sub = self.create_subscription(Empty, "/walk/request_party_time", self._on_party_time_request, 10)
-        self.sleep_request_sub = self.create_subscription(String, "/walk/request_sleep", self._on_sleep_request, 10)
+        self.sleep_request_sub = self.create_subscription(Empty, "/walk/request_sleep", self._on_sleep_request, 10)
 
         self.get_logger().info("walk_node started")
 
@@ -68,12 +68,11 @@ class WalkNode(Node):
         else:
             self.get_logger().warn(f"Party time request rejected: {reason}")
 
-    def _on_sleep_request(self, msg: String):
-        sleep_command = msg.data.strip()
-        accepted, reason = self.walk.request_sleep(sleep_command)
+    def _on_sleep_request(self, msg: Empty):
+        accepted, reason = self.walk.request_sleep()
 
         if accepted:
-            self.get_logger().info(f"Sleep request accepted: {sleep_command}")
+            self.get_logger().info("Sleep request accepted")
         else:
             self.get_logger().warn(f"Sleep request rejected: {reason}")
 

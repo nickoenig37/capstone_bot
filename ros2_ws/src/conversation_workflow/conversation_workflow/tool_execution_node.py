@@ -33,7 +33,7 @@ class ToolExecutionNode(Node):
         self._sound_pub = self.create_publisher(String, '/walk/request_sound', 10)
         self._picture_pub = self.create_publisher(Empty, '/walk/request_picture', 10)
         self._party_pub = self.create_publisher(Empty, '/walk/request_party_time', 10)
-        self._sleep_pub = self.create_publisher(String, '/walk/request_sleep', 10)
+        self._sleep_pub = self.create_publisher(Empty, '/walk/request_sleep', 10)
 
         # Load songs to play
         try:
@@ -165,8 +165,7 @@ class ToolExecutionNode(Node):
                 check=True
             )
         elif tool_name == "sleep":
-            sleep_msg = String()
-            sleep_msg.data = "start_sleep"
+            sleep_msg = Empty()
             self._sleep_pub.publish(sleep_msg)
 
             self.get_logger().info("Requested sleep.")
