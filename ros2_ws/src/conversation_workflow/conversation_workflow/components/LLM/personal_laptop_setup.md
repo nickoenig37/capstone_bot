@@ -28,12 +28,6 @@ curl -X POST http://localhost:11440/api/generate -d '{"model": "qwen2.5:14b"}'
 ssh -L 11434:127.0.0.1:11440 username@LAPTOP_IP_ADDRESS
 ```
 
-An example is:
-
-```bash
-ssh -L 11434:127.0.0.1:11440 luaih@192.168.1.102
-```
-
 6. In a new window on the Nano, run the following to ensure that the tunnel is working. It should return `Ollama is running`
 
 ```bash
