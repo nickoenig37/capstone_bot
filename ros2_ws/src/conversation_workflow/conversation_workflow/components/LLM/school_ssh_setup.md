@@ -1,4 +1,4 @@
-## How to Setup SSH for LLM
+## How to Setup McMaster SSH for LLM
 1. Choose an SSH server to use from McMaster. The available ones are the following:
     - Find more info about permissions, availability and their GPUs at https://www.cas.mcmaster.ca//support/index.php/Servers#GPU_Cluster
     - Grace is best but is usually used by other students. adaX is often the next best option as it is not used often

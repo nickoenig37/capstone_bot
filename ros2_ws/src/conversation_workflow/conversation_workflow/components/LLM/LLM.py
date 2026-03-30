@@ -3,7 +3,7 @@ import time
 import json
 
 OLLAMA_URL = "http://localhost:11434/api/chat"      # Points to the Ollama API on the SSH machine
-MODEL = "qwen2.5:72b"                               # The default model to use from Ollama
+MODEL = "qwen2.5:14b"                               # The default model to use from Ollama
 MAX_MEMORY_CONTEXT = 20                             # Max number of messages to keep in memory (excluding system prompt)
 
 SYSTEM_PROMPT = """You are Waddle, a friendly and comforting bipedal social robot. You are designed to be a companion for younger patients in hospitals, helping to alleviate loneliness, anxiety, and depression.
