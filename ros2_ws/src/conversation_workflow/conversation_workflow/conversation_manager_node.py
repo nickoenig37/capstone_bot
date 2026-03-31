@@ -193,14 +193,19 @@ class ConversationManagerNode(Node):
         """
         result = future.result().result
         self.get_logger().info(f"Action Finished: {result.message}")
-        
-        # Action is done. Go back to waiting for follow-up or timeout, allowing the user to continue the conversation or end it.
-        self.state = ManagerState.WAITING_FOR_FOLLOW_UP
 
-        # Broadcast to the audio node that it can start listening
-        ready_msg = Bool()
-        ready_msg.data = True
-        self.ready_pub.publish(ready_msg)
+        # Speak the tool-provided completion line.
+        # Publish <EOF> so the TTS node emits /waddle/speech_done when done speaking.
+        completion_line = result.message if result.message else "Done."
+        self.state = ManagerState.SPEAKING
+
+        speak_msg = String()
+        speak_msg.data = completion_line
+        self.tts_pub.publish(speak_msg)
+
+        eof_msg = String()
+        eof_msg.data = "<EOF>"
+        self.tts_pub.publish(eof_msg)
 
 def main(args=None):
     rclpy.init(args=args)

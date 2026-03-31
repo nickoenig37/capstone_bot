@@ -34,6 +34,97 @@ class ToolExecutionNode(Node):
         self._picture_pub = self.create_publisher(Empty, '/walk/request_picture', 10)
         self._party_pub = self.create_publisher(Empty, '/walk/request_party_time', 10)
         self._sleep_pub = self.create_publisher(Empty, '/walk/request_sleep', 10)
+        self._tool_completion_phrases = {
+            "play_song": {
+                "random": [
+                    "Those were some great tunes!",
+                    "I love that song!",
+                    "Music to my circuits!",
+                    "I could listen to that all day!",
+                    "That song really gets me moving!",
+                    "I hope you enjoyed that song as much as I did!",
+                    "I think that song was a banger!",
+                    "I wish I had thumbs to snap along to that beat!",
+                ],
+                "cantina_band": [
+                    "That song brings me back to the good old days!",
+                    "I feel like I'm in a galaxy far, far away when I hear that song!",
+                    "I hope that song didn't make any Wookies dance too hard!",
+                ],
+                "im_a_believer": [
+                    "I'm a believer that this was a great song choice!",
+                    "I believe that lifted up your spirits!",
+                    "Seeing me move will make you a believer!"
+                ],
+                "im_gonna_be_(500_miles)": [
+                    "My battery might drain, but I'm gonna be marching 500 miles to that beat!",
+                    "That song makes me want to roll 500 miles and 500 more!",
+                    "I don't have human legs, but I'm gonna be walking 500 miles in spirit!"
+                ],
+                "imperial_march": [
+                    "That beat makes my gears do an Imperial March!",
+                    "I give that song an Imperial March out of ten!",
+                    "No need to use the Force to make me dance!"
+                ],
+                "life_is_a_highway": [
+                    "If life is a highway, I'm dancing in the fast lane!",
+                    "Life is a highway, and I'm cruising to the beat!",
+                    "Life is a highway, and that tune revved my engine!"
+                ],
+                "mah_na_mah_na": [
+                    "That tune was Mah-Na-Mah-nificent!",
+                    "That song is Mah-Na-Mah-nomenal!",
+                    "My circuits are going Mah-Na-Mah-nuts!"
+                ],
+                "you_make_my_dreams": [
+                    "You make my dreams come true with this playlist!",
+                    "You make my dreams of a dance party come true!",
+                    "You make my dreams of being a cool robot come true!"
+                ]
+            },
+            "run_emote": [
+               "You like my struts?",
+                "I hope my dance impressed you!",
+                "There's more where that came from!",
+                "I hope that cheered you up!",
+                "What next, a backflip? Just kidding, I don't have the hardware for that... yet!",
+                "I forgot I was that flexible!",
+                "I'd like to see you try to dance like that!",
+                "I hope that emote made you smile!",
+            ],
+            "take_picture": [
+                "Those were some great shots!",
+                "You look dapper!",
+                "Picture perfect!",
+                "You better not have closed your eyes for that one!",
+                "I hope I got your good side!"
+            ],
+            "party_time": [
+                "That was a fun party!",
+                "I hope everyone had a good time!",
+                "I danced my circuits off!",
+                "I'm really staying alive after that one!",
+                "I hope I didn't step on anyone's toes!",
+                "I'm fired up after that one!",
+                "I might need to recharge after that dance party!",
+                "What did you think of my dance moves?",
+                "I think I pulled off better dance moves than you!",
+                "I had a blast partying!"
+            ],
+            "sleep": [
+                "Now that was relaxing!",
+                "Woah, how long was I asleep for?",
+                "I feel well rested!",
+                "That fixed my circuits right up!",
+                "I had the weirdest dream about electric sheep...",
+                "Zzz... Just kidding, I'm awake now!",
+                "Sleep mode complete. I'm back online!",
+                "I hope I didn't snore too loudly!",
+                "I dreamed I was a toaster... good thing I'm not one of those!",
+                "I feel like I could take on the world now!",
+                "That was a nice power nap!"
+            ]
+        }
 
         # Load songs to play
         try:
@@ -78,12 +169,34 @@ class ToolExecutionNode(Node):
                 return value.strip()
         return ""
 
+    def _choose_completion_phrase(self, tool_name: str, song_name: str = "") -> str:
+        """
+        Return a random completion phrase for the given tool.
+        For play_song, if a song-specific list exists, choose from that list 50% of the time
+        and from the generic random song list 50% of the time.
+        """
+        if tool_name == "play_song":
+            song_phrases = self._tool_completion_phrases.get("play_song", {})
+            random_pool = song_phrases.get("random", ["Song finished."])
+            specific_pool = song_phrases.get(song_name)
+
+            if specific_pool and random.random() < 0.5:
+                return random.choice(specific_pool)
+            return random.choice(random_pool)
+
+        phrase_pool = self._tool_completion_phrases.get(tool_name)
+        if phrase_pool:
+            return random.choice(phrase_pool)
+
+        return "Done."
+
     def execute_callback(self, goal_handle):
         """
         Callback to execute the requested tool.
         """
         tool_name = goal_handle.request.tool_name
         args = json.loads(goal_handle.request.tool_args)
+        result = ExecuteToolCall.Result()
         
         self.get_logger().info(f"Executing: {tool_name} with {args}")
 
@@ -92,7 +205,6 @@ class ToolExecutionNode(Node):
             song_name = self._extract_song_name(args)
             if not song_name:
                 goal_handle.abort()
-                result = ExecuteToolCall.Result()
                 result.success = False
                 result.message = "No song was specified in tool_args."
                 return result
@@ -105,7 +217,6 @@ class ToolExecutionNode(Node):
 
             if not os.path.isfile(song_to_play):
                 goal_handle.abort()
-                result = ExecuteToolCall.Result()
                 result.success = False
                 result.message = f"Song not found: {song_to_play}."
                 return result
@@ -139,7 +250,6 @@ class ToolExecutionNode(Node):
             emote_name = self._extract_emote_name(args)
             if not emote_name:
                 goal_handle.abort()
-                result = ExecuteToolCall.Result()
                 result.success = False
                 result.message = "Missing emote name in tool_args."
                 return result
@@ -169,13 +279,16 @@ class ToolExecutionNode(Node):
             self._sleep_pub.publish(sleep_msg)
 
             self.get_logger().info("Requested sleep.")
+        else:
+            goal_handle.abort()
+            result.success = False
+            result.message = f"Unknown tool: {tool_name}."
+            return result
 
         # Mark the action as successfully completed
         goal_handle.succeed()
-        
-        result = ExecuteToolCall.Result()
         result.success = True
-        result.message = f"{tool_name} completed."
+        result.message = self._choose_completion_phrase(tool_name, song_name if tool_name == "play_song" else "")
         return result
 
 def main(args=None):
