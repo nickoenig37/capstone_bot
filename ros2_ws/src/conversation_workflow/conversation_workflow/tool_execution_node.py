@@ -4,6 +4,7 @@ import random
 import os
 import subprocess
 import json
+import time
 import rclpy
 from rclpy.action import ActionServer
 from rclpy.node import Node
@@ -14,6 +15,7 @@ from conversation_workflow.action import ExecuteToolCall
 
 SONG_PLAY_DURATION_SEC = 30    # Set this to a duration if wanted
 HARDCODED_SONG_FILENAME = None # Set this to something if a specific song is wanted
+TOOL_COMPLETION_SPEECH_DELAY_SEC = 1.0  # Delay before speaking completion phrase
 
 class ToolExecutionNode(Node):
     """
@@ -288,6 +290,11 @@ class ToolExecutionNode(Node):
         # Mark the action as successfully completed
         goal_handle.succeed()
         result.success = True
+
+        # Add a short delay after the tool call before saying the speech chosen to make the transition smoother
+        if TOOL_COMPLETION_SPEECH_DELAY_SEC > 0:
+            time.sleep(TOOL_COMPLETION_SPEECH_DELAY_SEC)
+        
         result.message = self._choose_completion_phrase(tool_name, song_name if tool_name == "play_song" else "")
         return result
 
