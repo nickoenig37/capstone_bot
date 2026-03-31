@@ -27,6 +27,21 @@ class ConversationManagerNode(Node):
         self.get_logger().info("--- Initializing Conversation Manager ---")
         self.state = ManagerState.IDLE
         self.pending_tool_call = None
+        self.is_timeout_closing_speech = False
+
+        # Short lines used when the user does not provide a follow-up in time.
+        self.timeout_follow_up_lines = [
+            "I didn't hear anything else. Say my name if you want to talk again.",
+            "Seems like you're no longer here. See you soon!",
+            "Did you sneak away? Just say my name when you're back!",
+            "I no longer hear anything. Say my name if you wanna chat again."
+            "I haven't heard from you in a bit so I think you left. Say my name to wake me up!",
+            "Silence detected! Say my name to turn my chatterbox back on.",
+            "Did my audio sensors miss something? Just say my name to restart.",
+            "I'm only hearing crickets! Say my name to bring the noise back.",
+            "My microphones aren't picking up any sound! Say my name when you're ready to talk.",
+            "It got awfully quiet all of a sudden! Just say my name to keep chatting."
+        ]
 
         # --- Load bootup sounds to play when the wake word is detected ---
         try:
@@ -116,6 +131,17 @@ class ConversationManagerNode(Node):
         Transitions from SPEAKING to IDLE, and resets the state to be ready for the next interaction.
         """
         if self.state == ManagerState.SPEAKING:
+            if self.is_timeout_closing_speech:
+                self.get_logger().info("Timeout follow-up line finished. Returning to IDLE.")
+                self.is_timeout_closing_speech = False
+                self.state = ManagerState.IDLE
+
+                # Command the audio node to resume wake-word listening only after this line finishes.
+                end_msg = Bool()
+                end_msg.data = True
+                self.end_pub.publish(end_msg)
+                return
+
             # If there was a tool call associated with the LLM response, execute it right after tts is done
             if self.pending_tool_call:
                 tool_name = self.pending_tool_call.get("name")
@@ -151,8 +177,18 @@ class ConversationManagerNode(Node):
         Triggers explicitly when the audio node reports the follow-up window has closed.
         """
         if self.state == ManagerState.WAITING_FOR_FOLLOW_UP and msg.data == True:
-            self.get_logger().info("Received timeout signal from audio node. Returning to IDLE.")
-            self.state = ManagerState.IDLE
+            timeout_line = random.choice(self.timeout_follow_up_lines)
+            self.get_logger().info("Received timeout signal from audio node. Speaking timeout follow-up line.")
+            self.is_timeout_closing_speech = True
+            self.state = ManagerState.SPEAKING
+
+            speak_msg = String()
+            speak_msg.data = timeout_line
+            self.tts_pub.publish(speak_msg)
+
+            eof_msg = String()
+            eof_msg.data = "<EOF>"
+            self.tts_pub.publish(eof_msg)
 
     def send_tool_call(self, tool_data):
         """

@@ -200,14 +200,19 @@ class AudioCaptureNode(Node):
             
             # If the user does not speak within the FOLLOW_UP_TIMEOUT window, reset back to needing a wake word
             elif self.follow_up_duration_sec >= FOLLOW_UP_TIMEOUT:
-                self.get_logger().info("Follow-up timeout reached. Reverting to wake word.")
+                self.get_logger().info("Follow-up timeout reached. Waiting for manager timeout response to finish.")
 
                 # Explicitly tell the manager to stop waiting
                 timeout_msg = Bool()
                 timeout_msg.data = True
                 self.timeout_pub.publish(timeout_msg)
 
-                self.reset_to_idle()
+                # Do not return to wake detection yet, otherwise wake-word transitions could happen
+                # while the manager is speaking the timeout line.
+                self.state = AudioState.WAITING_FOR_SYSTEM
+                self.follow_up_duration_sec = 0.0
+                self.ring_buffer.clear()
+                self.speech_frames.clear()
 
         # If the node is waiting for the STT or TTS server to respond, do nothing with the audio data but keep draining the buffer to prevent hardware crashes
         elif self.state == AudioState.WAITING_FOR_STT or self.state == AudioState.WAITING_FOR_SYSTEM:
