@@ -30,10 +30,170 @@ from sensor_msgs.msg import Image
 from geometry_msgs.msg import Point
 from std_msgs.msg import Bool, String
 from cv_bridge import CvBridge
+import ctypes
+import glob
+import os
 import cv2
 import numpy as np
-from ultralytics import YOLO
 from enum import Enum
+import multiprocessing as mp
+from queue import Empty
+
+
+def _preload_nvidia_user_cuda_libs() -> None:
+    """Preload pip-installed NVIDIA shared libraries for Jetson user installs.
+
+    This allows torch wheels to resolve dependencies like libcusparseLt without
+    requiring system-wide ldconfig updates.
+    """
+    usersite = os.path.expanduser('~/.local/lib/python3.10/site-packages/nvidia')
+    if not os.path.isdir(usersite):
+        return
+
+    lib_paths = []
+    for subdir in ('cusparselt/lib',):
+        p = os.path.join(usersite, subdir)
+        if os.path.isdir(p):
+            lib_paths.append(p)
+
+    if not lib_paths:
+        return
+
+    # Keep existing paths first; append user CUDA paths for this process.
+    current = os.environ.get('LD_LIBRARY_PATH', '')
+    merged = ':'.join([p for p in [current, *lib_paths] if p])
+    os.environ['LD_LIBRARY_PATH'] = merged
+
+    # Proactively load shared libs so torch can resolve dependencies.
+    for lib_dir in lib_paths:
+        for so_path in sorted(glob.glob(os.path.join(lib_dir, '*.so*'))):
+            try:
+                ctypes.CDLL(so_path, mode=ctypes.RTLD_GLOBAL)
+            except OSError:
+                pass
+
+
+_preload_nvidia_user_cuda_libs()
+
+try:
+    import torch
+    from torch.library import Library
+
+    _torchvision_lib = Library('torchvision', 'DEF')
+    _torchvision_lib.define('nms(Tensor dets, Tensor scores, float iou_threshold) -> Tensor')
+except Exception:
+    pass
+
+
+def _install_torchvision_nms_shim() -> None:
+    """Replace torchvision.ops.nms with a pure-PyTorch fallback if needed."""
+    try:
+        import torch
+        import torchvision
+    except Exception:
+        return
+
+    def _python_nms(boxes, scores, iou_threshold):
+        if boxes.numel() == 0:
+            return torch.empty((0,), dtype=torch.int64, device=boxes.device)
+
+        x1, y1, x2, y2 = boxes.unbind(1)
+        areas = (x2 - x1).clamp(min=0) * (y2 - y1).clamp(min=0)
+        order = scores.argsort(descending=True)
+        keep = []
+
+        while order.numel() > 0:
+            i = order[0]
+            keep.append(i)
+            if order.numel() == 1:
+                break
+
+            rest = order[1:]
+            xx1 = torch.maximum(x1[i], x1[rest])
+            yy1 = torch.maximum(y1[i], y1[rest])
+            xx2 = torch.minimum(x2[i], x2[rest])
+            yy2 = torch.minimum(y2[i], y2[rest])
+            inter = (xx2 - xx1).clamp(min=0) * (yy2 - yy1).clamp(min=0)
+            union = areas[i] + areas[rest] - inter
+            iou = inter / union.clamp(min=1e-6)
+            order = rest[iou <= iou_threshold]
+
+        return torch.stack(keep) if keep else torch.empty((0,), dtype=torch.int64, device=boxes.device)
+
+    torchvision.ops.nms = _python_nms
+
+
+_install_torchvision_nms_shim()
+
+from ultralytics import YOLO
+
+
+def _serialize_detections(detections: list[dict]) -> list[dict]:
+    serializable = []
+    for det in detections:
+        serializable.append({
+            'bbox': det['bbox'].tolist() if isinstance(det['bbox'], np.ndarray) else det['bbox'],
+            'confidence': float(det['confidence']),
+            'keypoints': det['keypoints'].tolist() if isinstance(det['keypoints'], np.ndarray) else det['keypoints'],
+            'area': float(det['area']),
+        })
+    return serializable
+
+
+def _deserialize_detections(detections: list[dict]) -> list[dict]:
+    parsed = []
+    for det in detections:
+        parsed.append({
+            'bbox': np.asarray(det['bbox'], dtype=np.float32),
+            'confidence': float(det['confidence']),
+            'keypoints': None if det['keypoints'] is None else np.asarray(det['keypoints'], dtype=np.float32),
+            'area': float(det['area']),
+        })
+    return parsed
+
+
+def _gpu_inference_worker(input_queue, output_queue, model_path, conf_threshold, device):
+    """Run YOLO inference in a separate process to isolate TensorRT/CUDA crashes."""
+    model = YOLO(model_path)
+
+    while True:
+        item = input_queue.get()
+        if item is None:
+            break
+
+        frame = item
+        inference_kwargs = dict(conf=conf_threshold, verbose=False)
+        if device:
+            inference_kwargs['device'] = device
+
+        results = model(frame, **inference_kwargs)
+
+        detections = []
+        result = results[0]
+        if result.boxes is not None and len(result.boxes) > 0:
+            boxes = result.boxes.xyxy.cpu().numpy()
+            confs = result.boxes.conf.cpu().numpy()
+            classes = result.boxes.cls.cpu().numpy()
+            keypoints = (result.keypoints.data.cpu().numpy()
+                         if result.keypoints is not None else None)
+
+            for i in range(len(boxes)):
+                if int(classes[i]) != 0:
+                    continue
+                bbox = boxes[i]
+                detections.append({
+                    'bbox': bbox,
+                    'confidence': float(confs[i]),
+                    'keypoints': keypoints[i] if keypoints is not None else None,
+                    'area': float((bbox[2] - bbox[0]) * (bbox[3] - bbox[1])),
+                })
+
+        if output_queue.full():
+            try:
+                output_queue.get_nowait()
+            except Empty:
+                pass
+        output_queue.put(_serialize_detections(detections))
 
 
 # ---------------------------------------------------------------------------
@@ -98,7 +258,8 @@ class PersonTrackingNode(Node):
         self.kp_conf_threshold = self.get_parameter('keypoint_confidence_threshold').value
         self.publish_viz = self.get_parameter('publish_annotated_image').value
         self.show_window = self.get_parameter('show_display_window').value
-        self.device = self.get_parameter('device').value
+        requested_device = str(self.get_parameter('device').value).strip()
+        self.device = self._resolve_inference_device(requested_device)
 
         # ---- Tracking robustness parameters ----
         self.declare_parameter('area_match_tolerance', 0.5)
@@ -106,10 +267,30 @@ class PersonTrackingNode(Node):
         self.area_match_tolerance = self.get_parameter('area_match_tolerance').value
         self.closest_switch_ratio = self.get_parameter('closest_switch_ratio').value
 
-        # ---- Load YOLO model ----
-        self.get_logger().info(f'Loading YOLOv8 Pose model: {model_path}')
-        self.model = YOLO(model_path)
-        self.get_logger().info('Model loaded successfully')
+        self.use_worker = self.device != 'cpu'
+        self.model_path = model_path
+        self.frame_width = frame_width
+        self.frame_height = frame_height
+
+        if self.use_worker:
+            self.get_logger().info(f'Loading YOLOv8 Pose model in worker: {model_path}')
+            from person_tracking.gpu_inference_worker import worker_main
+            ctx = mp.get_context('spawn')
+            self.inference_in_q = ctx.Queue(maxsize=1)
+            self.inference_out_q = ctx.Queue(maxsize=1)
+            self.worker_process = ctx.Process(
+                target=worker_main,
+                args=(self.inference_in_q, self.inference_out_q, model_path,
+                      self.conf_threshold, self.device),
+                daemon=True,
+            )
+            self.worker_process.start()
+            self.model = None
+            self.get_logger().info('GPU inference worker started')
+        else:
+            self.get_logger().info(f'Loading YOLOv8 Pose model: {model_path}')
+            self.model = YOLO(model_path)
+            self.get_logger().info('Model loaded successfully')
 
         # ---- Open camera ----
         self.cap = cv2.VideoCapture(camera_index)
@@ -148,23 +329,61 @@ class PersonTrackingNode(Node):
         self.timer = self.create_timer(timer_period, self._timer_callback)
         self.get_logger().info('Person tracking node started')
 
+    def _resolve_inference_device(self, requested_device: str) -> str:
+        """Validate requested inference device and fall back safely if needed."""
+        if requested_device in ('', 'auto'):
+            return ''
+
+        if requested_device.lower() == 'cpu':
+            return 'cpu'
+
+        # Any non-CPU explicit request is treated as a CUDA device selection.
+        if torch is None:
+            self.get_logger().warn(
+                "Device set to CUDA, but PyTorch is not importable. Falling back to CPU.")
+            return 'cpu'
+
+        if not torch.cuda.is_available() or torch.cuda.device_count() == 0:
+            self.get_logger().warn(
+                f"Device set to '{requested_device}', but CUDA is unavailable in this torch build "
+                f"(torch={torch.__version__}). Falling back to CPU.")
+            return 'cpu'
+
+        return requested_device
+
     # ===================================================================
     #  Main Loop
     # ===================================================================
     def _timer_callback(self):
+        self.get_logger().debug('Timer callback start')
         ret, frame = self.cap.read()
         if not ret:
             self.get_logger().warn('Failed to capture frame', throttle_duration_sec=5.0)
             return
 
-        # --- Run YOLOv8‐Pose inference ---
-        inference_kwargs = dict(conf=self.conf_threshold, verbose=False)
-        if self.device:
-            inference_kwargs['device'] = self.device
-        results = self.model(frame, **inference_kwargs)
+        self.get_logger().debug('Frame captured')
 
-        # --- Extract person detections ---
-        detections = self._extract_person_detections(results)
+        if self.use_worker:
+            if self.inference_in_q.empty():
+                self.inference_in_q.put(frame)
+
+            detections = []
+            try:
+                while True:
+                    detections = _deserialize_detections(self.inference_out_q.get_nowait())
+            except Empty:
+                pass
+        else:
+            # --- Run YOLOv8‐Pose inference ---
+            inference_kwargs = dict(conf=self.conf_threshold, verbose=False)
+            if self.device:
+                inference_kwargs['device'] = self.device
+            self.get_logger().debug('Starting inference')
+            results = self.model(frame, **inference_kwargs)
+            self.get_logger().debug('Inference complete')
+
+            # --- Extract person detections ---
+            detections = self._extract_person_detections(results)
 
         # --- No detections path ---
         if len(detections) == 0:
@@ -605,6 +824,15 @@ class PersonTrackingNode(Node):
     #  Cleanup
     # ===================================================================
     def destroy_node(self):
+        if getattr(self, 'use_worker', False):
+            try:
+                self.inference_in_q.put_nowait(None)
+            except Exception:
+                pass
+            if getattr(self, 'worker_process', None) is not None:
+                self.worker_process.join(timeout=2.0)
+                if self.worker_process.is_alive():
+                    self.worker_process.terminate()
         if self.cap.isOpened():
             self.cap.release()
             self.get_logger().info('Camera released')

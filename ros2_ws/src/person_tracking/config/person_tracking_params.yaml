@@ -9,11 +9,11 @@ person_tracking_node:
     frame_height: 480
 
     # Model
-    model_path: "yolov8n-pose.pt"   # auto-downloads on first run
-    device: ""                       # "" = auto, "cpu", "0" for CUDA GPU 0
+    model_path: "yolov8n.engine"   # TensorRT engine exported for Jetson GPU
+    device: "0"                             # CUDA GPU 0
 
     # Detection
-    confidence_threshold: 0.5  # Minimum Confidence for detection
+    confidence_threshold: 0.6  # Minimum Confidence for detection
     keypoint_confidence_threshold: 0.5 # Minimum Keypoint Confidence for face landmarks
 
     # Tracking
@@ -23,7 +23,7 @@ person_tracking_node:
     closest_switch_ratio: 1.5  # switch target if another person's bbox area > current * this
 
     # Timing
-    timer_period: 0.033        # ~30 FPS capture/inference loop
+    timer_period: 0.066        # ~15 FPS capture/inference loop
 
     # Debug
     publish_annotated_image: true   # publishes to ~/annotated_image topic
