@@ -75,4 +75,6 @@ env/
 .venv/
 *.env
 /*venv
-*venv  
+*venv
+/ros2_ws/src/waddle/waddle/config/model/luai_test
+/ros2_ws/src/waddle/waddle/config/model/nick_test
