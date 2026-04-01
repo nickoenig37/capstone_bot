@@ -2,6 +2,14 @@
 
 ROS 2 package that drives the robot's head servos so it **makes eye contact** with the person detected by `person_tracking`. Uses PID visual servoing and talks to the Feetech STS3215 bus servos via [rustypot](https://github.com/pollen-robotics/rustypot) — the same library used by `rustypot_position_hwi.py` and `walk.py`.
 
+## Joint limits to use:
+Head Yaw (Side-To-Side):
+* [-1.257, 1.257] radians = [-72°, 72°]
+  - This is left-right symmetric
+Head Pitch (Up/Down):
+* `neck_pitch` safe range: [-0.784, 0.436] radians = [-45°, 25°]
+  - Looking down = -45°, looking up = 25°
+
 ## Architecture
 
 ```
@@ -53,9 +61,9 @@ Taken from the Xbox Controller values- limits slightly different from `waddle.ur
 
 | Joint | Servo ID | Axis | Safe Range (rad) | Safe Range (deg) |
 |-------|----------|------|-------------------|-------------------|
-| `neck_pitch` | 30 | Up/Down (base) | [-0.34, 1.10] | [-20°, 63°] |
+| `neck_pitch` | 30 | Up/Down (base) | [-0.784, 0.436] | [-45°, 25°] |
 | `head_pitch` | 31 | Up/Down (fine) | [-0.78, 0.30] | [-45°, 17°] |
-| `head_yaw` | 32 | Left/Right | [-0.50, 0.50] | [-29°, 29°] |
+| `head_yaw` | 32 | Left/Right | [-1.257, 1.257] | [-72°, 72°] |
 | `head_roll` | 33 | Side tilt | [-0.50, 0.50] | [-29°, 29°] |
 
 Kinematic chain: `neck_pitch → head_pitch → head_yaw → head_roll → camera`

@@ -123,10 +123,10 @@ class HeadControllerNode(Node):
 
         # ---- Parameters: joint limits (radians) ----
         #   Conservative defaults taken from the Xbox controller ranges.
-        self.declare_parameter('yaw_min', -0.5)
-        self.declare_parameter('yaw_max',  0.5)
-        self.declare_parameter('pitch_min', -0.34)
-        self.declare_parameter('pitch_max',  1.1)
+        self.declare_parameter('yaw_min', -1.257)
+        self.declare_parameter('yaw_max',  1.257)
+        self.declare_parameter('pitch_min', -0.784)
+        self.declare_parameter('pitch_max',  0.436)
 
         # ---- Parameters: sign inversion ----
         #   Flip these if the head moves the WRONG direction on first test.

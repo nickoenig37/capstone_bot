@@ -30,16 +30,16 @@ head_controller_node:
     # -- Joint limits (radians) --
     #    Conservative defaults matching the Xbox controller ranges.
     #    Increase carefully after confirming servo directions.
-    yaw_min: -0.5       # ≈ -29°
-    yaw_max:  0.5       # ≈  29°
-    pitch_min: -0.34    # ≈ -20°
-    pitch_max:  1.1     # ≈  63°
+    yaw_min: -1.257     # ≈ -72°
+    yaw_max:  1.257     # ≈  72°
+    pitch_min: -0.784   # ≈ -45°
+    pitch_max:  0.436   # ≈  25°
 
     # -- Sign inversion --
     #    If the head moves the WRONG direction, flip these.
     #    invert_yaw: true  means a positive pixel error produces negative yaw
     invert_yaw: true
-    invert_pitch: false
+    invert_pitch: true
 
 # -------------------------------------------------------
 # Servo Interface Node  (rustypot ↔ Feetech STS3215)

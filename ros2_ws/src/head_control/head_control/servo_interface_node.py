@@ -48,9 +48,9 @@ class ServoInterfaceNode(Node):
 
     # ---- Mechanical limits in **radians** (from xbox_controller.py) ----
     JOINT_LIMITS_RAD: dict[str, tuple[float, float]] = {
-        'neck_pitch': (-0.34,  1.10),
+        'neck_pitch': (-0.784, 0.436),
         'head_pitch': (-0.78,  0.30),
-        'head_yaw':   (-0.50,  0.50),
+        'head_yaw':   (-1.257, 1.257),
         'head_roll':  (-0.50,  0.50),
     }
 
