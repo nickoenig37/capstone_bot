@@ -22,11 +22,11 @@ class Antennas:
         self.pwm_left = pwmio.PWMOut(LEFT_ANTENNA_PIN, frequency=50, duty_cycle=neutral_duty)
         self.pwm_right = pwmio.PWMOut(RIGHT_ANTENNA_PIN, frequency=50, duty_cycle=neutral_duty)
 
-    def set_position_left(self, position):
-        self.set_position(self.pwm_left, position, LEFT_SIGN)
+    def set_position_left(self, position, offset=0.0):
+        self.set_position(self.pwm_left, position + offset, LEFT_SIGN)
 
-    def set_position_right(self, position):
-        self.set_position(self.pwm_right, position, RIGHT_SIGN)
+    def set_position_right(self, position, offset=0.0):
+        self.set_position(self.pwm_right, position + offset, RIGHT_SIGN)
 
     def set_position(self, pwm, value, sign=1):
         # if value == 0:
