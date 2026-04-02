@@ -1,0 +1,56 @@
+[
+    {
+        "duration": 0.75,
+        "joints": {
+            "neck_pitch": 0.963,
+            "head_pitch": -1.138,
+            "head_yaw": 0.009,
+            "head_roll": 0.002
+        }
+    },
+    {
+        "duration": 0.4,
+        "joints": {
+            "neck_pitch": 0.963,
+            "head_pitch": -1.138,
+            "head_yaw": 0.0,
+            "head_roll": 0.43
+        }
+    },
+    {
+        "duration": 0.4,
+        "joints": {
+            "neck_pitch": 0.963,
+            "head_pitch": -1.138,
+            "head_yaw": 0.011,
+            "head_roll": -0.387
+        }
+    },
+    {
+        "duration": 0.4,
+        "joints": {
+            "neck_pitch": 0.963,
+            "head_pitch": -1.138,
+            "head_yaw": 0.0,
+            "head_roll": 0.43
+        }
+    },
+    {
+        "duration": 0.4,
+        "joints": {
+            "neck_pitch": 0.963,
+            "head_pitch": -1.138,
+            "head_yaw": 0.011,
+            "head_roll": -0.387
+        }
+    },
+    {
+        "duration": 0.75,
+        "joints": {
+            "neck_pitch": 0,
+            "head_pitch": 0,
+            "head_yaw": 0,
+            "head_roll": 0
+        }
+    }
+]
