@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../.
 import argparse
 import time
 import json
+import math
 from robot_components.duck_config import DuckConfig
 from robot_components.rustypot_position_hwi import HWI
 
@@ -24,16 +25,25 @@ class EmotePlayer:
 
     def interpolate_pose(self, start_pose, end_pose, t):
         """
-        Linear interpolation between two dictionaries of joint angles.
-        t is between 0.0 (start) and 1.0 (end)
+        Smooth interpolation between two dictionaries of joint angles.
+        t is between 0.0 (start) and 1.0 (end).
         """
+        eased_t = 0.5 * (1.0 - math.cos(math.pi * max(0.0, min(1.0, t))))
         current_cmd = {}
-        for joint in start_pose:
-            if joint in end_pose:
+        all_joints = set(start_pose.keys()) | set(end_pose.keys())
+        for joint in all_joints:
+            if joint in start_pose and joint in end_pose:
                 s = start_pose[joint]
                 e = end_pose[joint]
-                # Linear Interpolation (Lerp) formula
-                current_cmd[joint] = s + (e - s) * t
+            elif joint in end_pose:
+                # New joint introduced in this keyframe: hold target value.
+                s = end_pose[joint]
+                e = end_pose[joint]
+            else:
+                # Joint omitted in this keyframe: hold previous value.
+                s = start_pose[joint]
+                e = start_pose[joint]
+            current_cmd[joint] = s + (e - s) * eased_t
         return current_cmd
 
     def play(self, filename):
@@ -48,7 +58,10 @@ class EmotePlayer:
         print(f"Playing {filename}...")
         
         for frame in keyframes:
-            target_pose = frame['joints']
+            # Treat omitted joints as "hold previous value" so sparse keyframes
+            # don't drop state and later-introduced joints are tracked correctly.
+            target_pose = dict(start_pose)
+            target_pose.update(frame['joints'])
             duration = frame['duration']
             
             steps = int(duration * self.control_freq)
@@ -72,7 +85,7 @@ class EmotePlayer:
                 time.sleep(max(0, dt - elapsed))
             
             # Update start_pose for the next segment
-            start_pose = target_pose
+            start_pose = dict(target_pose)
             
         print("Emote finished.")
 

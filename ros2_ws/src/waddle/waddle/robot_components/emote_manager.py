@@ -1,5 +1,6 @@
 import json
 import os
+import math
 
 class EmoteManager:
     def __init__(self):
@@ -38,12 +39,13 @@ class EmoteManager:
         
         self.frame_time += dt
         t = min(1.0, self.frame_time / duration)
+        eased_t = 0.5 * (1.0 - math.cos(math.pi * t))
 
         cmd_pose = {}
         # Interpolate only the joints specified in the emote file
         for joint, target_val in self.target_pose.items():
             start_val = self.start_pose.get(joint, current_positions.get(joint, target_val))
-            cmd_pose[joint] = start_val + (target_val - start_val) * t
+            cmd_pose[joint] = start_val + (target_val - start_val) * eased_t
 
         # If the current keyframe is finished, move to the next
         if t >= 1.0:
