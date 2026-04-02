@@ -93,15 +93,17 @@ if __name__ == "__main__":
     # Ex run. py --expression_file ../../config/expressions/shake_head.json
     parser = argparse.ArgumentParser()
     parser.add_argument("--expression_file", type=str, required=True)
+    parser.add_argument("--no_turn_on", action="store_true", help="Skip turning the robot on before playing the expression")
     args = parser.parse_args()
 
     # Initialize HWI to pass into EmotePlayer
     duck_config = DuckConfig("../../config/duck_config/duck_config.json")
     hwi = HWI(duck_config)
 
-    # Set robot to starting position before playing emote
-    print("Moving robot to starting position.")
-    hwi.turn_on()
+    # Set robot to starting position before playing emote unless skipped.
+    if not args.no_turn_on:
+        print("Moving robot to starting position.")
+        hwi.turn_on()
 
     player = EmotePlayer(duck_config, hwi)
     player.play(args.expression_file)
