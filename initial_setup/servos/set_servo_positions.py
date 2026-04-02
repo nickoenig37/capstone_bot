@@ -4,11 +4,13 @@ This file tests each servo by moving them to a desired position.
 - Second, provide an absolute angle for each servo to move to. The range is from -180 to 180 degrees
 """
 
+import argparse
+import math
 import time
 
 from pypot.feetech import FeetechSTS3215IO
 
-def set_servo_positions():
+def set_servo_positions(use_radians=False):
     joints = {
         "left_hip_yaw": 20,
         "left_hip_roll": 21,
@@ -56,23 +58,47 @@ def set_servo_positions():
         current_position_radians = current_position * 3.141592653589793 / 180
         print(f"Current position: {current_position} degrees -> {current_position_radians} radians")
 
-        user_input = input(f"Enter target (-180 to 180) for {joints_inv[current_id]}'s position. Invalid entries will skip the dof:")
+        if use_radians:
+            user_input = input(
+                f"Enter target (-pi to pi) radians for {joints_inv[current_id]}'s position. Invalid entries will skip the dof:"
+            )
+        else:
+            user_input = input(
+                f"Enter target (-180 to 180) degrees for {joints_inv[current_id]}'s position. Invalid entries will skip the dof:"
+            )
+
         if user_input.strip():
             try:
                 # Convert to float and make sure it is in the correct range
                 val = float(user_input)
-                if -180 <= val <= 180:
-                    target_angle = val
+                if use_radians:
+                    if -math.pi <= val <= math.pi:
+                        target_angle = math.degrees(val)
+                    else:
+                        print(f"Skipping: {val} is out of bounds (-pi to pi radians).")
+                        continue
                 else:
-                    print(f"Skipping: {val} is out of bounds (-180 to 180).")
-                    continue
+                    if -180 <= val <= 180:
+                        target_angle = val
+                    else:
+                        print(f"Skipping: {val} is out of bounds (-180 to 180 degrees).")
+                        continue
             except ValueError:
                 print(f"Skipping: '{user_input}' is not a valid number.")
                 continue
+        else:
+            continue
 
         # If we got here, target_angle is valid (either default or user-validated)
         print(f"Moving {joints_inv[current_id]} to {target_angle} degrees...")
         io.set_goal_position({current_id: target_angle})
 
 if __name__ == "__main__":
-    set_servo_positions()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--rad",
+        action="store_true",
+        help="Read desired target positions in radians (-pi to pi) instead of degrees (-180 to 180).",
+    )
+    args = parser.parse_args()
+    set_servo_positions(use_radians=args.rad)
