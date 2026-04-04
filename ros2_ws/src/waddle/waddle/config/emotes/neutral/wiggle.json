@@ -1,0 +1,65 @@
+[
+    {
+        "duration": 0.3,
+        "joints": {
+            "left_hip_yaw": 0.15,
+            "right_hip_yaw": 0.15
+        }
+    },
+    {
+        "duration": 0.3,
+        "joints": {
+            "left_hip_yaw": -0.15,
+            "right_hip_yaw": -0.15
+        }
+    },
+    {
+        "duration": 0.3,
+        "joints": {
+            "left_hip_yaw": 0.15,
+            "right_hip_yaw": 0.15
+        }
+    },
+    {
+        "duration": 0.3,
+        "joints": {
+            "left_hip_yaw": -0.15,
+            "right_hip_yaw": -0.15
+        }
+    },
+    {
+        "duration": 0.3,
+        "joints": {
+            "left_hip_yaw": 0.15,
+            "right_hip_yaw": 0.15
+        }
+    },
+    {
+        "duration": 0.3,
+        "joints": {
+            "left_hip_yaw": -0.15,
+            "right_hip_yaw": -0.15
+        }
+    },
+    {
+        "duration": 0.3,
+        "joints": {
+            "left_hip_yaw": 0.15,
+            "right_hip_yaw": 0.15
+        }
+    },
+    {
+        "duration": 0.3,
+        "joints": {
+            "left_hip_yaw": -0.15,
+            "right_hip_yaw": -0.15
+        }
+    },
+    {
+        "duration": 0.25,
+        "joints": {
+            "left_hip_yaw": 0,
+            "right_hip_yaw": 0
+        }
+    }
+]
