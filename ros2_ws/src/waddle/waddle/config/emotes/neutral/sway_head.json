@@ -1,5 +1,12 @@
 [
     {
+        "duration": 0.5,
+        "joints": {
+            "left_knee": 1.368,
+            "right_knee": 1.379
+        }
+    },
+    {
         "duration": 0.05,
         "joints": {
             "head_pitch": 0.0,
@@ -65,84 +72,84 @@
     {
         "duration": 0.05,
         "joints": {
-            "head_pitch": 0.155,
+            "head_pitch": -0.16,
             "head_yaw": -0.296
         }
     },
     {
         "duration": 0.05,
         "joints": {
-            "head_pitch": 0.176,
+            "head_pitch": -0.12,
             "head_yaw": -0.388
         }
     },
     {
         "duration": 0.05,
         "joints": {
-            "head_pitch": 0.196,
+            "head_pitch": -0.07,
             "head_yaw": -0.485
         }
     },
     {
         "duration": 0.05,
         "joints": {
-            "head_pitch": 0.212,
+            "head_pitch": -0.01,
             "head_yaw": -0.582
         }
     },
     {
         "duration": 0.05,
         "joints": {
-            "head_pitch": 0.223,
+            "head_pitch": 0.05,
             "head_yaw": -0.676
         }
     },
     {
         "duration": 0.05,
         "joints": {
-            "head_pitch": 0.229,
+            "head_pitch": 0.11,
             "head_yaw": -0.761
         }
     },
     {
         "duration": 0.05,
         "joints": {
-            "head_pitch": 0.23,
+            "head_pitch": 0.16,
             "head_yaw": -0.833
         }
     },
     {
         "duration": 0.05,
         "joints": {
-            "head_pitch": 0.238,
+            "head_pitch": 0.2,
             "head_yaw": -0.888
         }
     },
     {
         "duration": 0.05,
         "joints": {
-            "head_pitch": 0.25,
+            "head_pitch": 0.23,
             "head_yaw": -0.929
         }
     },
     {
         "duration": 0.05,
         "joints": {
-            "head_pitch": 0.265,
+            "head_pitch": 0.25,
             "head_yaw": -0.958
         }
     },
     {
         "duration": 0.05,
         "joints": {
-            "head_pitch": 0.28,
+            "head_pitch": 0.27,
             "head_yaw": -0.978
         }
     },
     {
         "duration": 0.05,
         "joints": {
-            "head_pitch": 0.29,
+            "head_pitch": 0.285,
             "head_yaw": -0.991
         }
     },
@@ -175,7 +182,7 @@
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "neck_pitch": -0.2,
             "head_pitch": 0.5,
@@ -183,7 +190,7 @@
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "neck_pitch": 0,
             "head_pitch": 0.3,
@@ -191,7 +198,7 @@
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "neck_pitch": -0.2,
             "head_pitch": 0.5,
@@ -199,7 +206,7 @@
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "neck_pitch": 0,
             "head_pitch": 0.3,
@@ -326,7 +333,7 @@
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "neck_pitch": -0.2,
             "head_pitch": 0.5,
@@ -334,7 +341,7 @@
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "neck_pitch": 0,
             "head_pitch": 0.3,
@@ -342,7 +349,7 @@
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "neck_pitch": -0.2,
             "head_pitch": 0.5,
@@ -350,7 +357,7 @@
         }
     },
     {
-        "duration": 0.25,
+        "duration": 0.35,
         "joints": {
             "neck_pitch": 0,
             "head_pitch": 0.3,
