@@ -16,6 +16,8 @@ setup(
             glob(os.path.join('launch', '*launch.[pxy][yma]*'))),
         (os.path.join('share', package_name, 'config'),
             glob(os.path.join('config', '*.yaml'))),
+        (os.path.join('share', package_name, 'docs'),
+            glob(os.path.join('docs', '*.md'))),
     ],
     install_requires=['setuptools'],
     zip_safe=True,

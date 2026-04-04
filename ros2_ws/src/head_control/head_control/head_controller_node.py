@@ -117,9 +117,17 @@ class HeadControllerNode(Node):
         # ---- Parameters: behaviour ----
         self.declare_parameter('control_rate', 30.0)            # Hz
         self.declare_parameter('deadzone', 0.05)                # ignore |error| < this
+        self.declare_parameter('deadzone_yaw', 0.05)
+        self.declare_parameter('deadzone_pitch', 0.08)
+        self.declare_parameter('deadzone_hysteresis_scale', 1.8)
+        self.declare_parameter('offset_filter_alpha', 0.2)
         self.declare_parameter('return_to_center_speed', 0.25)  # rad/s when idle
         self.declare_parameter('manual_override_timeout', 0.5)  # seconds
         self.declare_parameter('hold_timeout', 2.0)             # seconds to hold position after losing target
+        self.declare_parameter('tracking_entry_ramp_sec', 0.8)  # seconds to ramp velocity after lock-on
+        self.declare_parameter('tracking_entry_min_scale', 0.2)  # initial velocity scale on fresh lock-on
+        self.declare_parameter('near_target_error_threshold', 0.20)  # normalized error
+        self.declare_parameter('near_target_velocity_scale', 0.55)   # velocity scaling near center
 
         # ---- Parameters: joint limits (radians) ----
         #   Conservative defaults taken from the Xbox controller ranges.
@@ -146,9 +154,17 @@ class HeadControllerNode(Node):
 
         self.control_rate = self.get_parameter('control_rate').value
         self.deadzone = self.get_parameter('deadzone').value
+        self.deadzone_yaw = self.get_parameter('deadzone_yaw').value
+        self.deadzone_pitch = self.get_parameter('deadzone_pitch').value
+        self.deadzone_hysteresis_scale = self.get_parameter('deadzone_hysteresis_scale').value
+        self.offset_filter_alpha = self.get_parameter('offset_filter_alpha').value
         self.return_speed = self.get_parameter('return_to_center_speed').value
         self.manual_timeout = self.get_parameter('manual_override_timeout').value
         self.hold_timeout = self.get_parameter('hold_timeout').value
+        self.tracking_entry_ramp_sec = self.get_parameter('tracking_entry_ramp_sec').value
+        self.tracking_entry_min_scale = self.get_parameter('tracking_entry_min_scale').value
+        self.near_target_error_threshold = self.get_parameter('near_target_error_threshold').value
+        self.near_target_velocity_scale = self.get_parameter('near_target_velocity_scale').value
 
         self.yaw_limits = (
             self.get_parameter('yaw_min').value,
@@ -175,7 +191,12 @@ class HeadControllerNode(Node):
         self.manual_override: bool = False
         self.last_manual_time: float = 0.0
         self.last_offset = Point()         # most recent head_offset
+        self.filtered_offset_x: float = 0.0
+        self.filtered_offset_y: float = 0.0
+        self._yaw_in_deadzone: bool = False
+        self._pitch_in_deadzone: bool = False
         self.last_tracking_time: float = 0.0  # monotonic time of last active tracking
+        self.tracking_started_time: float = 0.0
 
         # ---- Subscribers ----
         self.create_subscription(
@@ -220,13 +241,61 @@ class HeadControllerNode(Node):
     def _head_offset_cb(self, msg: Point) -> None:
         self.last_offset = msg
 
+        alpha = float(max(0.0, min(1.0, self.offset_filter_alpha)))
+        if alpha >= 1.0:
+            self.filtered_offset_x = msg.x
+            self.filtered_offset_y = msg.y
+        else:
+            self.filtered_offset_x = ((1.0 - alpha) * self.filtered_offset_x
+                                      + alpha * msg.x)
+            self.filtered_offset_y = ((1.0 - alpha) * self.filtered_offset_y
+                                      + alpha * msg.y)
+
     def _tracking_active_cb(self, msg: Bool) -> None:
+        if not self.tracking_active and msg.data:
+            self.tracking_started_time = time.monotonic()
+            self._yaw_in_deadzone = False
+            self._pitch_in_deadzone = False
+
         if self.tracking_active and not msg.data:
             # Tracking just stopped — reset PIDs so there is no integral
             # wind‑up or derivative spike when it resumes.
             self.yaw_pid.reset()
             self.pitch_pid.reset()
+            self._yaw_in_deadzone = False
+            self._pitch_in_deadzone = False
         self.tracking_active = msg.data
+
+    def _apply_deadzone_hysteresis(self, error: float, axis: str) -> float:
+        """Suppress jitter around center using deadzone with hysteresis."""
+        hysteresis = max(1.0, float(self.deadzone_hysteresis_scale))
+
+        if axis == 'yaw':
+            deadzone = float(max(0.0, self.deadzone_yaw))
+            in_deadzone = self._yaw_in_deadzone
+        else:
+            deadzone = float(max(0.0, self.deadzone_pitch))
+            in_deadzone = self._pitch_in_deadzone
+
+        enter = deadzone
+        exit_thr = deadzone * hysteresis
+
+        if in_deadzone:
+            if abs(error) <= exit_thr:
+                error = 0.0
+            else:
+                in_deadzone = False
+        else:
+            if abs(error) <= enter:
+                error = 0.0
+                in_deadzone = True
+
+        if axis == 'yaw':
+            self._yaw_in_deadzone = in_deadzone
+        else:
+            self._pitch_in_deadzone = in_deadzone
+
+        return error
 
     def _manual_command_cb(self, msg: Point) -> None:
         """Xbox (or other) manual head override.
@@ -316,18 +385,43 @@ class HeadControllerNode(Node):
         The ``invert_yaw`` / ``invert_pitch`` parameters let you flip
         the sign without changing code.
         """
-        error_x = self.last_offset.x
-        error_y = self.last_offset.y
+        error_x = self.filtered_offset_x
+        error_y = self.filtered_offset_y
 
-        # Dead‑zone — ignore tiny offsets to prevent jitter
-        if abs(error_x) < self.deadzone:
-            error_x = 0.0
-        if abs(error_y) < self.deadzone:
-            error_y = 0.0
+        # LOST scan commands from person_tracking publish z=0.0 as a sentinel.
+        # In this mode we still scan yaw, but pull pitch back toward level.
+        lost_scan_mode = self.last_offset.z <= 0.0
+
+        # Keep legacy deadzone support as floor values.
+        if self.deadzone_yaw < self.deadzone:
+            self.deadzone_yaw = self.deadzone
+        if self.deadzone_pitch < self.deadzone:
+            self.deadzone_pitch = self.deadzone
+
+        # Deadzone + hysteresis prevents small flip-flop corrections.
+        error_x = self._apply_deadzone_hysteresis(error_x, 'yaw')
+        error_y = self._apply_deadzone_hysteresis(error_y, 'pitch')
 
         # PID → velocity (rad/s)
         yaw_vel = self.yaw_pid.compute(error_x, dt)
-        pitch_vel = self.pitch_pid.compute(error_y, dt)
+        pitch_vel = 0.0 if lost_scan_mode else self.pitch_pid.compute(error_y, dt)
+
+        # Soft-start at first lock-on to avoid snapping hard to a new target.
+        if self.tracking_entry_ramp_sec > 0.0 and self.tracking_started_time > 0.0:
+            elapsed = max(0.0, time.monotonic() - self.tracking_started_time)
+            ramp = min(1.0, elapsed / self.tracking_entry_ramp_sec)
+            min_scale = float(max(0.0, min(1.0, self.tracking_entry_min_scale)))
+            scale = min_scale + (1.0 - min_scale) * ramp
+            yaw_vel *= scale
+            pitch_vel *= scale
+
+        # Reduce speed near center to prevent overshoot and ping-ponging.
+        near_thr = float(max(0.0, self.near_target_error_threshold))
+        near_scale = float(max(0.0, min(1.0, self.near_target_velocity_scale)))
+        if abs(error_x) < near_thr:
+            yaw_vel *= near_scale
+        if abs(error_y) < near_thr:
+            pitch_vel *= near_scale
 
         # Apply sign inversion if needed
         if self.invert_yaw:
@@ -338,6 +432,9 @@ class HeadControllerNode(Node):
         # Integrate velocity → position
         self.current_yaw += yaw_vel * dt
         self.current_pitch += pitch_vel * dt
+
+        if lost_scan_mode:
+            self._return_pitch_to_center(dt)
 
     # ==================================================================
     #  Idle — return to centre
@@ -352,6 +449,15 @@ class HeadControllerNode(Node):
         else:
             self.current_yaw = 0.0
 
+        if abs(self.current_pitch) > step:
+            self.current_pitch -= step * (
+                1.0 if self.current_pitch > 0.0 else -1.0)
+        else:
+            self.current_pitch = 0.0
+
+    def _return_pitch_to_center(self, dt: float) -> None:
+        """Return pitch axis only to 0 (used during LOST horizontal scan)."""
+        step = self.return_speed * dt
         if abs(self.current_pitch) > step:
             self.current_pitch -= step * (
                 1.0 if self.current_pitch > 0.0 else -1.0)

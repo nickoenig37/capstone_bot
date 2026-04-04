@@ -9,23 +9,31 @@ head_controller_node:
   ros__parameters:
     # -- PID gains for yaw (horizontal) --
     #    Start with P‑only (Ki=0, Kd=0) and tune up.
-    yaw_kp: 1.0
+    yaw_kp: 0.75
     yaw_ki: 0.0
-    yaw_kd: 0.05
-    yaw_max_velocity: 1.0 #or try 1.5      # rad/s  (clamp on PID output)
+    yaw_kd: 0.12
+    yaw_max_velocity: 0.60      # rad/s  (lower = slower/smoother tracking)
 
     # -- PID gains for pitch (vertical) --
-    pitch_kp: 0.8
+    pitch_kp: 0.60
     pitch_ki: 0.0
-    pitch_kd: 0.05
-    pitch_max_velocity: 1.0    # rad/s
+    pitch_kd: 0.12
+    pitch_max_velocity: 0.45    # rad/s
 
     # -- Behaviour --
     control_rate: 30.0              # Hz — should match person_tracking rate
     deadzone: 0.05                  # ignore |offset| below this to prevent jitter
-    return_to_center_speed: 0.25    # rad/s — how fast head returns to neutral when idle
+    deadzone_yaw: 0.06              # yaw deadzone for small-error hold
+    deadzone_pitch: 0.10            # pitch deadzone is larger to suppress up/down twitch
+    deadzone_hysteresis_scale: 2.0  # must exceed deadzone*scale before leaving hold zone
+    offset_filter_alpha: 0.15       # lower = more smoothing on input offset noise
+    return_to_center_speed: 0.15    # rad/s — slower return to neutral when idle/scan pitch-centering
     manual_override_timeout: 0.5    # seconds of no manual input before auto‑tracking resumes
     hold_timeout: 1.0               # seconds to hold head position after losing tracking target
+    tracking_entry_ramp_sec: 1.0    # smooth velocity ramp when lock-on starts
+    tracking_entry_min_scale: 0.15  # first-moment velocity scale at lock-on (0..1)
+    near_target_error_threshold: 0.20 # treat small offset as near-target region
+    near_target_velocity_scale: 0.50  # extra slowdown near target to avoid overshoot
 
     # -- Joint limits (radians) --
     #    Conservative defaults matching the Xbox controller ranges.
@@ -51,3 +59,5 @@ servo_interface_node:
     servo_kp: 32               # P gain (same default as rustypot_position_hwi.py)
     servo_kd: 0                # D gain (same default as rustypot_position_hwi.py)
     feedback_rate: 20.0        # Hz — how often to read back actual positions
+    shutdown_return_duration_sec: 4.0  # time to ramp to center on shutdown (Ctrl+C)
+    shutdown_return_rate_hz: 25.0      # interpolation frequency during shutdown ramp

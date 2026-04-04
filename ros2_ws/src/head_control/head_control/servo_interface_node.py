@@ -39,6 +39,7 @@ feedback_rate  : float — How often to read back positions (default ``20.0`` Hz
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
+import time
 
 from head_control.head_rustypot_position_hwi import HeadHWI
 
@@ -63,12 +64,18 @@ class ServoInterfaceNode(Node):
         self.declare_parameter('servo_kp', 32)
         self.declare_parameter('servo_kd', 0)
         self.declare_parameter('feedback_rate', 20.0)
+        self.declare_parameter('shutdown_return_duration_sec', 4.0)
+        self.declare_parameter('shutdown_return_rate_hz', 25.0)
 
         serial_port = self.get_parameter('serial_port').value
         baudrate = self.get_parameter('baudrate').value
         servo_kp = self.get_parameter('servo_kp').value
         servo_kd = self.get_parameter('servo_kd').value
         feedback_rate = self.get_parameter('feedback_rate').value
+        self.shutdown_return_duration_sec = float(
+            self.get_parameter('shutdown_return_duration_sec').value)
+        self.shutdown_return_rate_hz = float(
+            self.get_parameter('shutdown_return_rate_hz').value)
 
         # ---- Create HeadHWI (same pattern as walk.py creating HWI) ----
         self.get_logger().info(
@@ -110,6 +117,33 @@ class ServoInterfaceNode(Node):
         self.create_timer(1.0 / feedback_rate, self._publish_joint_states)
 
         self.get_logger().info('Servo interface node ready')
+
+    def _smooth_return_to_center(self) -> None:
+        """Ramp all head joints to 0 over a configured duration."""
+        duration = max(0.0, self.shutdown_return_duration_sec)
+        rate_hz = max(1.0, self.shutdown_return_rate_hz)
+
+        if duration <= 0.0:
+            self.hwi.set_position_all(self.hwi.zero_pos)
+            return
+
+        start = self.hwi.get_present_positions_dict()
+        if start is None:
+            start = self._last_cmd_rad.copy()
+
+        joint_names = list(self.hwi.joints.keys())
+        steps = max(1, int(duration * rate_hz))
+        dt = 1.0 / rate_hz
+
+        for i in range(1, steps + 1):
+            alpha = float(i) / float(steps)
+            cmd = {}
+            for name in joint_names:
+                s = float(start.get(name, 0.0))
+                cmd[name] = s * (1.0 - alpha)
+
+            self.hwi.set_position_all(cmd)
+            time.sleep(dt)
 
     # ==================================================================
     #  Command callback
@@ -159,11 +193,10 @@ class ServoInterfaceNode(Node):
         self.get_logger().info('Shutting down servo interface …')
         # Return head to center
         try:
-            self.hwi.set_position_all(self.hwi.zero_pos)
+            self._smooth_return_to_center()
         except Exception:
             pass
-        import time
-        time.sleep(0.5)
+        time.sleep(0.2)
         # Disable torque so head goes limp
         try:
             self.hwi.turn_off()

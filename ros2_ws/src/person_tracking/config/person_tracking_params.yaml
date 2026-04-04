@@ -9,18 +9,41 @@ person_tracking_node:
     frame_height: 480
 
     # Model
-    model_path: "yolov8n.engine"   # TensorRT engine exported for Jetson GPU
+    model_path: "src/person_tracking/src/yolov8n-pose.engine"   # pose TensorRT engine
     device: "0"                             # CUDA GPU 0
 
     # Detection
-    confidence_threshold: 0.6  # Minimum Confidence for detection
+    confidence_threshold: 0.5  # Minimum Confidence for detection
     keypoint_confidence_threshold: 0.5 # Minimum Keypoint Confidence for face landmarks
+    max_tracking_distance_m: 20.0        # ignore people estimated farther than this distance
+    camera_fx_px: 359.06125219          # calibrated fx for face-distance estimation
+    camera_fy_px: 359.75803205          # preferred for distance from bbox height
+    camera_horizontal_fov_deg: 100.0    # fallback when fx is unknown
+    camera_vertical_fov_deg: 45.9       # tune to your camera for better distance estimate
+    approx_person_height_m: 1.7         # average standing person height for pinhole estimate
+    interpupillary_distance_m: 0.063    # average eye-to-eye distance
+    ear_span_m: 0.14                    # average ear-to-ear face span
+    attention_smoothing_alpha: 0.25     # lower = smoother, less jitter
+    target_switch_cooldown_sec: 0.7     # min time between target switches
 
     # Tracking
     iou_threshold: 0.2         # min IoU to keep the same target (lowered for camera-on-head motion)
     lost_timeout: 1.0          # seconds before giving up on a lost target
     area_match_tolerance: 0.5  # fallback: accept area within ±50% of target when IoU fails
-    closest_switch_ratio: 1.5  # switch target if another person's bbox area > current * this
+    distance_match_tolerance_m: 0.60 # relaxed distance gate to keep lock stable while head/camera moves
+    closest_switch_ratio: 1.50 # switch target only if another person bbox area is >=50% bigger
+    lost_scan_start_sec: 7.0  # start horizontal scan if still in LOST after this many seconds
+    lost_scan_max_duration_sec: 20.0 # scan at most this long before giving up
+    lost_scan_frequency_hz: 0.12 # scan oscillation frequency (left-right sweeps)
+    lost_scan_x_amplitude: 0.6 # normalized horizontal scan amplitude [-1, 1]
+    lost_scan_y_offset: 0.0    # normalized vertical offset during LOST scan
+
+    # Face reacquisition while tracking body but face landmarks are missing
+    face_reacquire_delay_sec: 0.4
+    face_reacquire_sweep_hz: 0.35
+    face_reacquire_sweep_fraction: 0.08
+    face_reacquire_above_shoulder_fraction: 0.30
+    face_reacquire_bbox_top_fraction: 0.15
 
     # Timing
     timer_period: 0.066        # ~15 FPS capture/inference loop

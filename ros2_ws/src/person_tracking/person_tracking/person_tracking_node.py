@@ -38,6 +38,7 @@ import numpy as np
 from enum import Enum
 import multiprocessing as mp
 from queue import Empty
+import time
 
 
 def _preload_nvidia_user_cuda_libs() -> None:
@@ -148,13 +149,14 @@ def _deserialize_detections(detections: list[dict]) -> list[dict]:
             'confidence': float(det['confidence']),
             'keypoints': None if det['keypoints'] is None else np.asarray(det['keypoints'], dtype=np.float32),
             'area': float(det['area']),
+            'distance_m': None if det.get('distance_m') is None else float(det['distance_m']),
         })
     return parsed
 
 
 def _gpu_inference_worker(input_queue, output_queue, model_path, conf_threshold, device):
     """Run YOLO inference in a separate process to isolate TensorRT/CUDA crashes."""
-    model = YOLO(model_path)
+    model = YOLO(model_path, task='pose')
 
     while True:
         item = input_queue.get()
@@ -245,6 +247,26 @@ class PersonTrackingNode(Node):
         self.declare_parameter('publish_annotated_image', True)
         self.declare_parameter('show_display_window', False)  # local cv2.imshow window
         self.declare_parameter('device', '')                  # '' = auto, 'cpu', '0' for GPU
+        self.declare_parameter('max_tracking_distance_m', 2.0)
+        self.declare_parameter('camera_fx_px', 0.0)
+        self.declare_parameter('camera_fy_px', 0.0)
+        self.declare_parameter('camera_horizontal_fov_deg', 100.0)
+        self.declare_parameter('camera_vertical_fov_deg', 49.5)
+        self.declare_parameter('approx_person_height_m', 1.7)
+        self.declare_parameter('interpupillary_distance_m', 0.063)
+        self.declare_parameter('ear_span_m', 0.14)
+        self.declare_parameter('attention_smoothing_alpha', 0.25)
+        self.declare_parameter('target_switch_cooldown_sec', 0.7)
+        self.declare_parameter('lost_scan_start_sec', 20.0)
+        self.declare_parameter('lost_scan_max_duration_sec', 20.0)
+        self.declare_parameter('lost_scan_frequency_hz', 0.12)
+        self.declare_parameter('lost_scan_x_amplitude', 0.6)
+        self.declare_parameter('lost_scan_y_offset', 0.0)
+        self.declare_parameter('face_reacquire_delay_sec', 0.4)
+        self.declare_parameter('face_reacquire_sweep_hz', 0.35)
+        self.declare_parameter('face_reacquire_sweep_fraction', 0.08)
+        self.declare_parameter('face_reacquire_above_shoulder_fraction', 0.30)
+        self.declare_parameter('face_reacquire_bbox_top_fraction', 0.15)
 
         # ---- Read parameters ----
         camera_index = self.get_parameter('camera_index').value
@@ -260,11 +282,35 @@ class PersonTrackingNode(Node):
         self.show_window = self.get_parameter('show_display_window').value
         requested_device = str(self.get_parameter('device').value).strip()
         self.device = self._resolve_inference_device(requested_device)
+        self.max_tracking_distance_m = float(self.get_parameter('max_tracking_distance_m').value)
+        self.camera_fx_px = float(self.get_parameter('camera_fx_px').value)
+        self.camera_fy_px = float(self.get_parameter('camera_fy_px').value)
+        self.camera_horizontal_fov_deg = float(self.get_parameter('camera_horizontal_fov_deg').value)
+        self.camera_vertical_fov_deg = float(self.get_parameter('camera_vertical_fov_deg').value)
+        self.approx_person_height_m = float(self.get_parameter('approx_person_height_m').value)
+        self.interpupillary_distance_m = float(self.get_parameter('interpupillary_distance_m').value)
+        self.ear_span_m = float(self.get_parameter('ear_span_m').value)
+        self.attention_smoothing_alpha = float(self.get_parameter('attention_smoothing_alpha').value)
+        self.target_switch_cooldown_sec = float(self.get_parameter('target_switch_cooldown_sec').value)
+        self.lost_scan_start_sec = float(self.get_parameter('lost_scan_start_sec').value)
+        self.lost_scan_max_duration_sec = float(self.get_parameter('lost_scan_max_duration_sec').value)
+        self.lost_scan_frequency_hz = float(self.get_parameter('lost_scan_frequency_hz').value)
+        self.lost_scan_x_amplitude = float(self.get_parameter('lost_scan_x_amplitude').value)
+        self.lost_scan_y_offset = float(self.get_parameter('lost_scan_y_offset').value)
+        self.face_reacquire_delay_sec = float(self.get_parameter('face_reacquire_delay_sec').value)
+        self.face_reacquire_sweep_hz = float(self.get_parameter('face_reacquire_sweep_hz').value)
+        self.face_reacquire_sweep_fraction = float(self.get_parameter('face_reacquire_sweep_fraction').value)
+        self.face_reacquire_above_shoulder_fraction = float(
+            self.get_parameter('face_reacquire_above_shoulder_fraction').value)
+        self.face_reacquire_bbox_top_fraction = float(
+            self.get_parameter('face_reacquire_bbox_top_fraction').value)
 
         # ---- Tracking robustness parameters ----
         self.declare_parameter('area_match_tolerance', 0.5)
+        self.declare_parameter('distance_match_tolerance_m', 0.35)
         self.declare_parameter('closest_switch_ratio', 1.5)
         self.area_match_tolerance = self.get_parameter('area_match_tolerance').value
+        self.distance_match_tolerance_m = float(self.get_parameter('distance_match_tolerance_m').value)
         self.closest_switch_ratio = self.get_parameter('closest_switch_ratio').value
 
         self.use_worker = self.device != 'cpu'
@@ -281,7 +327,10 @@ class PersonTrackingNode(Node):
             self.worker_process = ctx.Process(
                 target=worker_main,
                 args=(self.inference_in_q, self.inference_out_q, model_path,
-                      self.conf_threshold, self.device),
+                      self.conf_threshold, self.device, self.frame_height,
+                        self.max_tracking_distance_m, self.camera_fy_px,
+                        self.camera_vertical_fov_deg,
+                      self.approx_person_height_m),
                 daemon=True,
             )
             self.worker_process.start()
@@ -289,7 +338,7 @@ class PersonTrackingNode(Node):
             self.get_logger().info('GPU inference worker started')
         else:
             self.get_logger().info(f'Loading YOLOv8 Pose model: {model_path}')
-            self.model = YOLO(model_path)
+            self.model = YOLO(model_path, task='pose')
             self.get_logger().info('Model loaded successfully')
 
         # ---- Open camera ----
@@ -323,7 +372,11 @@ class PersonTrackingNode(Node):
         self.state = TrackingState.SEARCHING
         self.target_bbox: np.ndarray | None = None   # [x1, y1, x2, y2]
         self.target_area: float = 0.0                 # bbox area for fallback matching
+        self.target_distance_m: float | None = None
         self.lost_timer = 0.0
+        self.no_face_timer = 0.0
+        self.last_target_switch_time = 0.0
+        self.smoothed_attention_pt: np.ndarray | None = None
 
         # ---- Start processing loop ----
         self.timer = self.create_timer(timer_period, self._timer_callback)
@@ -385,6 +438,8 @@ class PersonTrackingNode(Node):
             # --- Extract person detections ---
             detections = self._extract_person_detections(results)
 
+        detections = self._prepare_detections(detections)
+
         # --- No detections path ---
         if len(detections) == 0:
             self._handle_no_detections(frame)
@@ -445,21 +500,174 @@ class PersonTrackingNode(Node):
 
         return detections
 
+    def _prepare_detections(self, detections: list[dict]) -> list[dict]:
+        """Attach robust distance/head metrics and apply distance culling."""
+        prepared: list[dict] = []
+        for det in detections:
+            distance_m = self._estimate_distance_m(det)
+            if distance_m is None or distance_m > self.max_tracking_distance_m:
+                continue
+
+            track_bbox = self._compute_tracking_bbox(det)
+            track_w = max(1.0, float(track_bbox[2] - track_bbox[0]))
+            track_h = max(1.0, float(track_bbox[3] - track_bbox[1]))
+
+            enriched = dict(det)
+            enriched['distance_m'] = float(distance_m)
+            enriched['tracking_bbox'] = track_bbox
+            enriched['tracking_area'] = float(track_w * track_h)
+            prepared.append(enriched)
+
+        return prepared
+
+    def _compute_tracking_bbox(self, detection: dict) -> np.ndarray:
+        """Create a head/face-focused box used for lock tracking (not body box)."""
+        bbox = detection['bbox']
+        kps = detection['keypoints']
+
+        if kps is not None:
+            points = []
+            for idx in [NOSE, LEFT_EYE, RIGHT_EYE, LEFT_EAR, RIGHT_EAR]:
+                if kps[idx][2] > self.kp_conf_threshold:
+                    points.append(kps[idx][:2])
+
+            # Primary: visible face keypoints define a tight face tracking box.
+            if len(points) >= 2:
+                pts = np.asarray(points, dtype=np.float32)
+                x1 = float(np.min(pts[:, 0]))
+                y1 = float(np.min(pts[:, 1]))
+                x2 = float(np.max(pts[:, 0]))
+                y2 = float(np.max(pts[:, 1]))
+                size = max(10.0, x2 - x1, y2 - y1)
+                pad = 0.7 * size
+                return np.array([x1 - pad, y1 - pad, x2 + pad, y2 + pad], dtype=np.float32)
+
+            # Secondary: shoulders visible, estimate head region above shoulders.
+            sh_pts = []
+            for idx in [LEFT_SHOULDER, RIGHT_SHOULDER]:
+                if kps[idx][2] > self.kp_conf_threshold:
+                    sh_pts.append(kps[idx][:2])
+            if sh_pts:
+                sh = np.asarray(sh_pts, dtype=np.float32)
+                cx = float(np.mean(sh[:, 0]))
+                y_top = float(np.min(sh[:, 1]))
+                body_h = max(20.0, float(bbox[3] - bbox[1]))
+                head_h = 0.35 * body_h
+                head_w = 0.28 * body_h
+                return np.array([cx - head_w / 2.0,
+                                 y_top - head_h,
+                                 cx + head_w / 2.0,
+                                 y_top], dtype=np.float32)
+
+        # Fallback: top-center head proxy from body height only.
+        # Using body width here makes lock/switch sensitive to arm spread.
+        body_h = max(20.0, float(bbox[3] - bbox[1]))
+        cx = float((bbox[0] + bbox[2]) / 2.0)
+        cy_top = float(bbox[1])
+        head_w = 0.26 * body_h
+        head_h = 0.32 * body_h
+        return np.array([cx - head_w / 2.0,
+                         cy_top,
+                         cx + head_w / 2.0,
+                         cy_top + head_h], dtype=np.float32)
+
+    def _camera_fx(self) -> float | None:
+        if self.camera_fx_px > 0.0:
+            return self.camera_fx_px
+
+        fov_rad = np.deg2rad(self.camera_horizontal_fov_deg)
+        if fov_rad <= 0.0 or fov_rad >= np.pi:
+            return None
+        return (self.frame_width / 2.0) / np.tan(fov_rad / 2.0)
+
+    def _estimate_face_size_px(self, detection: dict) -> float | None:
+        kps = detection['keypoints']
+        if kps is None:
+            return None
+
+        candidates: list[float] = []
+        if kps[LEFT_EYE][2] > self.kp_conf_threshold and kps[RIGHT_EYE][2] > self.kp_conf_threshold:
+            candidates.append(float(np.linalg.norm(kps[LEFT_EYE][:2] - kps[RIGHT_EYE][:2])))
+        if kps[LEFT_EAR][2] > self.kp_conf_threshold and kps[RIGHT_EAR][2] > self.kp_conf_threshold:
+            candidates.append(float(np.linalg.norm(kps[LEFT_EAR][:2] - kps[RIGHT_EAR][:2])))
+
+        candidates = [d for d in candidates if d > 1.0]
+        return max(candidates) if candidates else None
+
+    def _estimate_distance_m(self, detection: dict) -> float | None:
+        """Estimate distance from face geometry first, then bbox fallback."""
+        kps = detection['keypoints']
+        fx = self._camera_fx()
+
+        if kps is not None and fx is not None:
+            if (kps[LEFT_EYE][2] > self.kp_conf_threshold
+                    and kps[RIGHT_EYE][2] > self.kp_conf_threshold):
+                eye_px = float(np.linalg.norm(kps[LEFT_EYE][:2] - kps[RIGHT_EYE][:2]))
+                if eye_px > 1.0:
+                    return (fx * self.interpupillary_distance_m) / eye_px
+
+            if (kps[LEFT_EAR][2] > self.kp_conf_threshold
+                    and kps[RIGHT_EAR][2] > self.kp_conf_threshold):
+                ear_px = float(np.linalg.norm(kps[LEFT_EAR][:2] - kps[RIGHT_EAR][:2]))
+                if ear_px > 1.0:
+                    return (fx * self.ear_span_m) / ear_px
+
+        return self._estimate_distance_m_from_bbox(detection['bbox'])
+
+    def _set_target_from_detection(
+            self,
+            detection: dict,
+            reset_attention: bool = False,
+            switched: bool = False) -> None:
+        """Update target state from one detection using head/face tracking box."""
+        self.target_bbox = detection['tracking_bbox'].copy()
+        self.target_area = detection['tracking_area']
+        self.target_distance_m = detection.get('distance_m')
+        if switched:
+            self.last_target_switch_time = time.monotonic()
+        if reset_attention:
+            self.smoothed_attention_pt = None
+
+    def _estimate_distance_m_from_bbox(self, bbox: np.ndarray) -> float | None:
+        """Estimate person distance from bbox height using a pinhole model.
+
+        Uses calibrated fy when available; otherwise falls back to vertical FOV.
+        """
+        bbox_height_px = float(bbox[3] - bbox[1])
+        if bbox_height_px <= 1.0:
+            return None
+
+        focal_len_px = self.camera_fy_px
+        if focal_len_px <= 0.0:
+            if self.camera_vertical_fov_deg > 0.0:
+                fov_rad = np.deg2rad(self.camera_vertical_fov_deg)
+                if 0.0 < fov_rad < np.pi:
+                    focal_len_px = (self.frame_height / 2.0) / np.tan(fov_rad / 2.0)
+
+        if focal_len_px <= 0.0:
+            fx = self._camera_fx()
+            if fx is not None:
+                focal_len_px = fx
+
+        if focal_len_px <= 0.0 or self.approx_person_height_m <= 0.0:
+            return None
+
+        return (focal_len_px * self.approx_person_height_m) / bbox_height_px
+
     # ===================================================================
     #  State machine transitions
     # ===================================================================
     def _select_closest_person(self, detections: list[dict]) -> dict | None:
-        """Pick the person with the largest bounding‐box area (closest)."""
+        """Pick closest person by head/face tracking area."""
         if not detections:
             return None
-        largest = max(detections, key=lambda d: d['area'])
-        self.target_bbox = largest['bbox'].copy()
-        self.target_area = largest['area']
+        best = max(detections, key=lambda d: d['tracking_area'])
+        self._set_target_from_detection(best, reset_attention=True, switched=True)
         self.state = TrackingState.TRACKING
         self.lost_timer = 0.0
         self.get_logger().info(
-            f'Target acquired – bbox area {largest["area"]:.0f}')
-        return largest
+            f'Target acquired – distance {best.get("distance_m", float("nan")):.2f}m')
+        return best
 
     def _update_tracking(self, detections: list[dict]) -> dict | None:
         """Keep following the target via IoU matching with fallbacks.
@@ -476,40 +684,45 @@ class PersonTrackingNode(Node):
         match = self._find_matching_detection(detections)
 
         # --- Closest-person switching ---
-        closest = max(detections, key=lambda d: d['area'])
-        current_area = match['area'] if match is not None else self.target_area
+        closest = max(detections, key=lambda d: d['tracking_area'])
+        current_area = match['tracking_area'] if match is not None else self.target_area
+        can_switch = (time.monotonic() - self.last_target_switch_time) >= self.target_switch_cooldown_sec
         if (current_area > 0
-                and closest['area'] > current_area * self.closest_switch_ratio
+                and closest['tracking_area'] > current_area * self.closest_switch_ratio
+                and can_switch
                 and closest is not match):
             self.get_logger().info(
                 f'Switching to closer person '
-                f'(area {closest["area"]:.0f} vs {current_area:.0f})',
+                f'(distance {closest.get("distance_m", float("nan")):.2f}m)',
                 throttle_duration_sec=1.0)
-            self.target_bbox = closest['bbox'].copy()
-            self.target_area = closest['area']
+            self._set_target_from_detection(closest, reset_attention=True, switched=True)
             self.lost_timer = 0.0
             return closest
 
         # --- IoU matched normally ---
         if match is not None:
-            self.target_bbox = match['bbox'].copy()
-            self.target_area = match['area']
+            self._set_target_from_detection(match)
             self.lost_timer = 0.0
             return match
 
         # --- IoU failed: Fallback 1 — single person in frame ---
         if len(detections) == 1:
             det = detections[0]
-            self.target_bbox = det['bbox'].copy()
-            self.target_area = det['area']
+            self._set_target_from_detection(det)
             self.lost_timer = 0.0
             return det
 
-        # --- IoU failed: Fallback 2 — area-based matching ---
+        # --- IoU failed: Fallback 2 — distance-based matching ---
+        distance_match = self._find_distance_match(detections)
+        if distance_match is not None:
+            self._set_target_from_detection(distance_match)
+            self.lost_timer = 0.0
+            return distance_match
+
+        # --- IoU failed: Fallback 3 — area-based matching ---
         area_match = self._find_area_match(detections)
         if area_match is not None:
-            self.target_bbox = area_match['bbox'].copy()
-            self.target_area = area_match['area']
+            self._set_target_from_detection(area_match)
             self.lost_timer = 0.0
             return area_match
 
@@ -527,8 +740,7 @@ class PersonTrackingNode(Node):
         # Try IoU match
         match = self._find_matching_detection(detections)
         if match is not None:
-            self.target_bbox = match['bbox'].copy()
-            self.target_area = match['area']
+            self._set_target_from_detection(match, reset_attention=True)
             self.state = TrackingState.TRACKING
             self.lost_timer = 0.0
             self.get_logger().info('Target re‐acquired (IoU)')
@@ -537,18 +749,25 @@ class PersonTrackingNode(Node):
         # Try single-person fallback
         if len(detections) == 1:
             det = detections[0]
-            self.target_bbox = det['bbox'].copy()
-            self.target_area = det['area']
+            self._set_target_from_detection(det, reset_attention=True)
             self.state = TrackingState.TRACKING
             self.lost_timer = 0.0
             self.get_logger().info('Target re‐acquired (single person)')
             return det
 
+        # Try distance-based matching
+        distance_match = self._find_distance_match(detections)
+        if distance_match is not None:
+            self._set_target_from_detection(distance_match, reset_attention=True)
+            self.state = TrackingState.TRACKING
+            self.lost_timer = 0.0
+            self.get_logger().info('Target re‐acquired (distance match)')
+            return distance_match
+
         # Try area-based matching
         area_match = self._find_area_match(detections)
         if area_match is not None:
-            self.target_bbox = area_match['bbox'].copy()
-            self.target_area = area_match['area']
+            self._set_target_from_detection(area_match, reset_attention=True)
             self.state = TrackingState.TRACKING
             self.lost_timer = 0.0
             self.get_logger().info('Target re‐acquired (area match)')
@@ -559,6 +778,8 @@ class PersonTrackingNode(Node):
             self.state = TrackingState.SEARCHING
             self.target_bbox = None
             self.target_area = 0.0
+            self.target_distance_m = None
+            self.smoothed_attention_pt = None
             self.get_logger().info('Lost timeout – back to SEARCHING')
             return self._select_closest_person(detections)
 
@@ -566,21 +787,44 @@ class PersonTrackingNode(Node):
 
     def _handle_no_detections(self, frame):
         """No persons visible at all."""
+        dt = self.timer.timer_period_ns / 1e9
+
         if self.state == TrackingState.TRACKING:
             self.state = TrackingState.LOST
             self.lost_timer = 0.0
+            self.get_logger().info('Target lost – entering LOST state')
         elif self.state == TrackingState.LOST:
-            dt = self.timer.timer_period_ns / 1e9
             self.lost_timer += dt
-            if self.lost_timer > self.lost_timeout:
-                self.state = TrackingState.SEARCHING
-                self.target_bbox = None
-                self.target_area = 0.0
 
-        # Publish inactive tracking
-        active_msg = Bool()
-        active_msg.data = False
-        self.tracking_active_pub.publish(active_msg)
+        self.no_face_timer = 0.0
+        self.target_bbox = None
+        self.target_area = 0.0
+        self.target_distance_m = None
+        self.smoothed_attention_pt = None
+
+        scan_active = (
+            self.state == TrackingState.LOST
+            and self.lost_timer >= self.lost_scan_start_sec
+            and self.lost_timer < (self.lost_scan_start_sec + self.lost_scan_max_duration_sec)
+        )
+
+        if (self.state == TrackingState.LOST
+                and self.lost_timer >= (self.lost_scan_start_sec + self.lost_scan_max_duration_sec)):
+            self.state = TrackingState.SEARCHING
+            self.lost_timer = 0.0
+            self.get_logger().info('LOST scan timed out – back to SEARCHING')
+
+        if scan_active:
+            self._publish_lost_scan_offset()
+        else:
+            active_msg = Bool()
+            active_msg.data = False
+            self.tracking_active_pub.publish(active_msg)
+
+        face_msg = Bool()
+        face_msg.data = False
+        self.face_visible_pub.publish(face_msg)
+
         self._publish_state()
 
         if self.publish_viz or self.show_window:
@@ -598,7 +842,7 @@ class PersonTrackingNode(Node):
         best_match = None
 
         for det in detections:
-            iou = self._compute_iou(self.target_bbox, det['bbox'])
+            iou = self._compute_iou(self.target_bbox, det['tracking_bbox'])
             if iou > best_iou:
                 best_iou = iou
                 best_match = det
@@ -636,11 +880,30 @@ class PersonTrackingNode(Node):
         best_diff = float('inf')
 
         for det in detections:
-            if lo <= det['area'] <= hi:
-                diff = abs(det['area'] - self.target_area)
+            det_area = det['tracking_area']
+            if lo <= det_area <= hi:
+                diff = abs(det_area - self.target_area)
                 if diff < best_diff:
                     best_diff = diff
                     best = det
+
+        return best
+
+    def _find_distance_match(self, detections: list[dict]) -> dict | None:
+        """Find detection with distance nearest to current target distance."""
+        if self.target_distance_m is None:
+            return None
+
+        best: dict | None = None
+        best_diff = float('inf')
+        for det in detections:
+            dist = det.get('distance_m')
+            if dist is None:
+                continue
+            diff = abs(dist - self.target_distance_m)
+            if diff <= self.distance_match_tolerance_m and diff < best_diff:
+                best_diff = diff
+                best = det
 
         return best
 
@@ -717,12 +980,77 @@ class PersonTrackingNode(Node):
         # Generic fallback — top‐centre of bounding box
         return np.array([cx, bbox[1] + bbox_height * 0.10])
 
+    def _apply_no_face_vertical_reacquire(
+            self,
+            detection: dict,
+            attention_pt: np.ndarray) -> np.ndarray:
+        """Add a small up/down sweep around expected face height when face is hidden."""
+        if self.no_face_timer < self.face_reacquire_delay_sec:
+            return attention_pt
+
+        bbox = detection['bbox']
+        bbox_height = max(1.0, float(bbox[3] - bbox[1]))
+        expected_y = float(bbox[1] + bbox_height * self.face_reacquire_bbox_top_fraction)
+
+        kps = detection['keypoints']
+        if kps is not None:
+            shoulder_ys = []
+            for idx in [LEFT_SHOULDER, RIGHT_SHOULDER]:
+                if kps[idx][2] > self.kp_conf_threshold:
+                    shoulder_ys.append(float(kps[idx][1]))
+            if shoulder_ys:
+                expected_y = min(shoulder_ys) - bbox_height * self.face_reacquire_above_shoulder_fraction
+
+        elapsed = self.no_face_timer - self.face_reacquire_delay_sec
+        sweep_amp_px = max(2.0, bbox_height * self.face_reacquire_sweep_fraction)
+        sweep_px = sweep_amp_px * np.sin(2.0 * np.pi * self.face_reacquire_sweep_hz * elapsed)
+
+        return np.array([attention_pt[0], expected_y + sweep_px], dtype=np.float32)
+
+    def _publish_lost_scan_offset(self):
+        """Sweep horizontally while LOST for a prolonged period to re-find people."""
+        elapsed = max(0.0, self.lost_timer - self.lost_scan_start_sec)
+        x = self.lost_scan_x_amplitude * np.sin(2.0 * np.pi * self.lost_scan_frequency_hz * elapsed)
+
+        point_msg = Point()
+        point_msg.x = float(np.clip(x, -1.0, 1.0))
+        point_msg.y = float(np.clip(self.lost_scan_y_offset, -1.0, 1.0))
+        point_msg.z = 0.0
+        self.head_offset_pub.publish(point_msg)
+
+        active_msg = Bool()
+        active_msg.data = True
+        self.tracking_active_pub.publish(active_msg)
+
+        self.get_logger().info(
+            'LOST scan active: sweeping head horizontally',
+            throttle_duration_sec=3.0)
+
     # ===================================================================
     #  Publishing
     # ===================================================================
     def _publish_head_offset(self, detection: dict, frame: np.ndarray):
         """Publish the normalised (x, y) offset of the attention point."""
+        dt = self.timer.timer_period_ns / 1e9
+        face_visible = self._has_face_keypoints(detection, self.kp_conf_threshold)
+        if face_visible:
+            self.no_face_timer = 0.0
+        else:
+            self.no_face_timer += dt
+
         attention_pt = self._get_attention_point(detection)
+        if not face_visible:
+            attention_pt = self._apply_no_face_vertical_reacquire(detection, attention_pt)
+
+        alpha = float(np.clip(self.attention_smoothing_alpha, 0.0, 1.0))
+        if self.smoothed_attention_pt is None or alpha >= 1.0:
+            self.smoothed_attention_pt = attention_pt.astype(np.float32)
+        else:
+            self.smoothed_attention_pt = (
+                (1.0 - alpha) * self.smoothed_attention_pt + alpha * attention_pt)
+
+        attention_pt = self.smoothed_attention_pt
+
         h, w = frame.shape[:2]
 
         offset_x = (attention_pt[0] - w / 2.0) / (w / 2.0)
@@ -731,7 +1059,7 @@ class PersonTrackingNode(Node):
         point_msg = Point()
         point_msg.x = float(np.clip(offset_x, -1.0, 1.0))
         point_msg.y = float(np.clip(offset_y, -1.0, 1.0))
-        point_msg.z = float(detection['area'])
+        point_msg.z = float(detection['tracking_area'])
         self.head_offset_pub.publish(point_msg)
 
         active_msg = Bool()
@@ -740,8 +1068,7 @@ class PersonTrackingNode(Node):
 
         # Publish whether face keypoints are visible
         face_msg = Bool()
-        face_msg.data = self._has_face_keypoints(
-            detection, self.kp_conf_threshold)
+        face_msg.data = face_visible
         self.face_visible_pub.publish(face_msg)
 
     def _publish_state(self):
@@ -764,15 +1091,32 @@ class PersonTrackingNode(Node):
         cv2.line(vis, (w // 2, h // 2 - 20), (w // 2, h // 2 + 20),
                  (255, 255, 255), 1)
 
+        target_vis_det = None
+        if self.target_bbox is not None and detections:
+            best_iou = 0.0
+            for det in detections:
+                iou = self._compute_iou(self.target_bbox, det['tracking_bbox'])
+                if iou > best_iou:
+                    best_iou = iou
+                    target_vis_det = det
+            if best_iou < self.iou_threshold:
+                target_vis_det = None
+
         for det in detections:
             bbox = det['bbox'].astype(int)
-            is_target = (self.target_bbox is not None
-                         and self._compute_iou(self.target_bbox,
-                                               det['bbox']) > self.iou_threshold)
+            is_target = det is target_vis_det
 
             if is_target:
                 color, thickness = (0, 255, 0), 3
-                label = f'TARGET {det["confidence"]:.2f}  A:{det["area"]:.0f}'
+                distance_m = det.get('distance_m')
+                if distance_m is None:
+                    distance_m = self._estimate_distance_m(det)
+                if distance_m is None:
+                    label = f'TARGET {det["confidence"]:.2f}  D:--'
+                else:
+                    label = (
+                        f'TARGET {det["confidence"]:.2f}  '
+                        f'D:{distance_m:.2f}m')
 
                 # Attention point
                 att = self._get_attention_point(det).astype(int)

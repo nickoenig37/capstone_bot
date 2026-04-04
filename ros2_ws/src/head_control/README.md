@@ -102,14 +102,14 @@ See [`config/head_control_params.yaml`](config/head_control_params.yaml) for the
 | `yaw_kp` | `1.0` | P gain for yaw PID |
 | `yaw_ki` | `0.0` | I gain (start at 0) |
 | `yaw_kd` | `0.05` | D gain (damping) |
-| `yaw_max_velocity` | `1.5` | Max yaw speed (rad/s) |
+| `yaw_max_velocity` | `0.65` | Max yaw speed (rad/s) |
 | `pitch_kp` | `0.8` | P gain for pitch PID |
 | `pitch_ki` | `0.0` | I gain (start at 0) |
 | `pitch_kd` | `0.05` | D gain |
-| `pitch_max_velocity` | `1.0` | Max pitch speed (rad/s) |
+| `pitch_max_velocity` | `0.50` | Max pitch speed (rad/s) |
 | `control_rate` | `30.0` | Control loop frequency (Hz) |
 | `deadzone` | `0.05` | Ignore offsets below this |
-| `return_to_center_speed` | `0.25` | How fast head returns to neutral (rad/s) |
+| `return_to_center_speed` | `0.08` | How fast head returns to neutral (rad/s) |
 | `manual_override_timeout` | `0.5` | Seconds before manual mode expires |
 | `invert_yaw` | `true` | Flip yaw direction |
 | `invert_pitch` | `false` | Flip pitch direction |
@@ -123,6 +123,8 @@ See [`config/head_control_params.yaml`](config/head_control_params.yaml) for the
 | `servo_kp` | `32` | P gain (same default as `rustypot_position_hwi.py`) |
 | `servo_kd` | `0` | D gain (same default as `rustypot_position_hwi.py`) |
 | `feedback_rate` | `20.0` | Position read-back rate (Hz) |
+| `shutdown_return_duration_sec` | `6.0` | Time to ramp head back to center on node shutdown |
+| `shutdown_return_rate_hz` | `25.0` | Interpolation rate used during shutdown center ramp |
 
 ## Quick Start
 
@@ -261,6 +263,8 @@ head_motor_targets = self.last_commands[3:] + self.motor_targets[5:9]
 | `walk.py` running (standalone) | Xbox → `walk.py` directly (existing behaviour) |
 | ROS 2 nodes only | `person_tracking` → `head_controller` → `servo_interface` |
 | Future unified approach | `walk.py` becomes a ROS 2 node that subscribes to `/head/joint_commands` |
+
+For a non-destructive test workflow that keeps the existing packages intact and lets walking and tracking run in parallel, use [`waddle_parallel_workflow`](../waddle_parallel_workflow/README.md). It adds a single servo hub that owns the bus and bridges the walking policy into ROS topics.
 
 ## Design Notes
 

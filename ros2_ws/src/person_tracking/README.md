@@ -2,6 +2,12 @@
 
 ROS 2 node that uses **YOLOv8n-Pose** to detect the closest person and direct the robot's attention to their head/eyes. Designed for the **Jetson Orin Nano**.
 
+## Documentation Package
+
+For a full simple explanation of all implemented features, see:
+
+- [docs/FUNCTIONALITY_GUIDE.md](docs/FUNCTIONALITY_GUIDE.md)
+
 ## How It Works
 
 1. **Capture** — Reads frames from a USB camera via OpenCV.
@@ -17,7 +23,7 @@ ROS 2 node that uses **YOLOv8n-Pose** to detect the closest person and direct th
 |-------|-------------|
 | `SEARCHING` | No target — selects the largest bounding box |
 | `TRACKING` | Locked on — follows the target via IoU matching |
-| `LOST` | Target disappeared — grace period before re-entering `SEARCHING` |
+| `LOST` | Target disappeared — attempts reacquisition, then starts scan behavior if still lost |
 
 ## Published Topics
 

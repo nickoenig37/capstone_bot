@@ -90,11 +90,18 @@ def _serialize_detections(detections: list[dict]) -> list[dict]:
             'confidence': float(det['confidence']),
             'keypoints': det['keypoints'].tolist() if isinstance(det['keypoints'], np.ndarray) else det['keypoints'],
             'area': float(det['area']),
+            'distance_m': None if det.get('distance_m') is None else float(det['distance_m']),
         })
     return serializable
 
 
-def _extract_person_detections(results) -> list[dict]:
+def _extract_person_detections(
+    results,
+    frame_height: int,
+    max_tracking_distance_m: float,
+    camera_fy_px: float,
+    camera_vertical_fov_deg: float,
+    approx_person_height_m: float) -> list[dict]:
     detections: list[dict] = []
     result = results[0]
 
@@ -121,7 +128,17 @@ def _extract_person_detections(results) -> list[dict]:
     return detections
 
 
-def worker_main(input_queue, output_queue, model_path, conf_threshold, device):
+def worker_main(
+    input_queue,
+    output_queue,
+    model_path,
+    conf_threshold,
+    device,
+    frame_height=480,
+    max_tracking_distance_m=2.0,
+    camera_fy_px=0.0,
+    camera_vertical_fov_deg=49.5,
+    approx_person_height_m=1.7):
     """Run YOLO inference in a separate process and return serializable detections."""
     _preload_nvidia_user_cuda_libs()
     if torch is not None and Library is not None:
@@ -134,7 +151,7 @@ def worker_main(input_queue, output_queue, model_path, conf_threshold, device):
 
     from ultralytics import YOLO
 
-    model = YOLO(model_path)
+    model = YOLO(model_path, task='pose')
 
     while True:
         frame = input_queue.get()
@@ -146,7 +163,13 @@ def worker_main(input_queue, output_queue, model_path, conf_threshold, device):
             inference_kwargs['device'] = device
 
         results = model(frame, **inference_kwargs)
-        detections = _extract_person_detections(results)
+        detections = _extract_person_detections(
+            results,
+            frame_height=frame_height,
+            max_tracking_distance_m=max_tracking_distance_m,
+            camera_fy_px=camera_fy_px,
+            camera_vertical_fov_deg=camera_vertical_fov_deg,
+            approx_person_height_m=approx_person_height_m)
 
         try:
             while output_queue.full():
