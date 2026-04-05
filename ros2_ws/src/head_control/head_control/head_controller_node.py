@@ -189,6 +189,10 @@ class HeadControllerNode(Node):
         self.current_pitch: float = 0.0   # rad, commanded pitch
         self.tracking_active: bool = False
         self.manual_override: bool = False
+        self._walk_head_mode: str = 'walk'
+        self._has_joint_feedback: bool = False
+        self._feedback_yaw: float = 0.0
+        self._feedback_pitch: float = 0.0
         self.last_manual_time: float = 0.0
         self.last_offset = Point()         # most recent head_offset
         self.filtered_offset_x: float = 0.0
@@ -208,6 +212,11 @@ class HeadControllerNode(Node):
             Bool,
             '/person_tracking_node/tracking_active',
             self._tracking_active_cb, 10)
+
+        self.create_subscription(
+            String,
+            '/walk/head_mode',
+            self._walk_head_mode_cb, 10)
 
         self.create_subscription(
             Point,
@@ -266,6 +275,25 @@ class HeadControllerNode(Node):
             self._pitch_in_deadzone = False
         self.tracking_active = msg.data
 
+    def _walk_head_mode_cb(self, msg: String) -> None:
+        mode = msg.data.strip().lower()
+        if mode not in ('walk', 'track'):
+            return
+
+        previous_mode = self._walk_head_mode
+        self._walk_head_mode = mode
+
+        if mode == 'track' and previous_mode != 'track':
+            self.yaw_pid.reset()
+            self.pitch_pid.reset()
+            self.tracking_started_time = time.monotonic()
+            self._yaw_in_deadzone = False
+            self._pitch_in_deadzone = False
+
+            if self._has_joint_feedback:
+                self.current_yaw = self._feedback_yaw
+                self.current_pitch = self._feedback_pitch
+
     def _apply_deadzone_hysteresis(self, error: float, axis: str) -> float:
         """Suppress jitter around center using deadzone with hysteresis."""
         hysteresis = max(1.0, float(self.deadzone_hysteresis_scale))
@@ -318,14 +346,29 @@ class HeadControllerNode(Node):
             self.current_pitch = -msg.y * self.pitch_limits[0]
 
     def _joint_states_cb(self, msg: JointState) -> None:
-        """Placeholder for future closed‑loop feedback."""
-        pass
+        name_to_position = dict(zip(msg.name, msg.position))
+
+        if 'head_yaw' in name_to_position:
+            self._feedback_yaw = float(name_to_position['head_yaw'])
+            self._has_joint_feedback = True
+
+        if 'neck_pitch' in name_to_position:
+            self._feedback_pitch = float(name_to_position['neck_pitch'])
+            self._has_joint_feedback = True
+
+        if self._walk_head_mode != 'track' and self._has_joint_feedback:
+            self.current_yaw = self._feedback_yaw
+            self.current_pitch = self._feedback_pitch
 
     # ==================================================================
     #  Control loop (runs at ``control_rate`` Hz)
     # ==================================================================
     def _control_loop(self) -> None:
         dt = 1.0 / self.control_rate
+
+        if self._walk_head_mode != 'track' and self._has_joint_feedback:
+            self.current_yaw = self._feedback_yaw
+            self.current_pitch = self._feedback_pitch
 
         # --- Manual override expiry ---
         if self.manual_override:
@@ -339,6 +382,9 @@ class HeadControllerNode(Node):
         if self.manual_override:
             mode = 'manual'
             # Position already set by _manual_command_cb
+        elif self._walk_head_mode != 'track':
+            mode = 'hold'
+            # Walk mode owns the head; keep the controller aligned to feedback.
         elif self.tracking_active:
             mode = 'tracking'
             self.last_tracking_time = time.monotonic()
