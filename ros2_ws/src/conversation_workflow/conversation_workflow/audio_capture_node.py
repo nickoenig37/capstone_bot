@@ -7,6 +7,7 @@ import pyaudio
 import numpy as np
 import os
 import random
+import re
 import subprocess
 from collections import deque
 from enum import Enum, auto
@@ -16,8 +17,10 @@ from conversation_workflow.srv import Transcribe
 from conversation_workflow.components.wake_word.wake_word import WakeWord
 from conversation_workflow.components.voice_activity_detector.voice_activity_detector import VoiceActivityDetector
 
-CHUNK_SIZE = 512                      # Number of audio samples per frame
+CHUNK_SIZE = 512                      # Number of audio samples per frame (must be 512 for Silero VAD at 16kHz)
 RATE = 16000                          # Sample rate in Hz for the microphone input
+CHANNELS = 1                          # Mono input, equivalent to arecord default channel count
+ALSA_INPUT_DEVICE = "plughw:0,0"      # Match arecord -D plughw:0,0
 PRE_WAKE_BUFFER_SEC = 5               # Amount of audio (in seconds) to keep in the ring buffer before wake word detection, to capture pre-wake context
 MODEL_PATH = "waddle_wake_word.onnx"  # Default model filename for wake word detection
 THRESHOLD = 0.25                      # Detection threshold for the wake word model
@@ -50,6 +53,14 @@ class AudioCaptureNode(Node):
     """
     def __init__(self):
         super().__init__('audio_capture_node')
+
+        # Use ALSA plug conversion so 16 kHz capture works on devices with different native rates.
+        os.environ.setdefault('PA_ALSA_PLUGHW', '1')
+
+        self.declare_parameter('audio_input_device', ALSA_INPUT_DEVICE)
+        self.declare_parameter('require_audio_device_match', True)
+        requested_device = self.get_parameter('audio_input_device').value
+        require_device_match = self.get_parameter('require_audio_device_match').value
         
         # Finds the 'models' folder
         pkg_share = get_package_share_directory('conversation_workflow')
@@ -85,12 +96,38 @@ class AudioCaptureNode(Node):
 
         # Audio Stream
         self.p = pyaudio.PyAudio()
+        input_device_index = self._resolve_input_device_index(requested_device)
+        if input_device_index is None and require_device_match:
+            available_inputs = self._list_input_devices()
+            raise RuntimeError(
+                f"Could not find requested ALSA input device '{requested_device}'. "
+                f"Available input devices: {available_inputs}"
+            )
+
+        if input_device_index is None:
+            self.get_logger().warn(
+                f"Requested device '{requested_device}' not found. Falling back to PyAudio default input device."
+            )
+
         self.stream = self.p.open(
             format=pyaudio.paInt16,
-            channels=1,
+            channels=CHANNELS,
             rate=RATE,
             input=True,
+            input_device_index=input_device_index,
             frames_per_buffer=CHUNK_SIZE
+        )
+
+        active_index = (
+            input_device_index
+            if input_device_index is not None
+            else int(self.p.get_default_input_device_info().get('index', -1))
+        )
+        active_info = self.p.get_device_info_by_index(active_index) if active_index >= 0 else {}
+        self.get_logger().info(
+            "Audio input configured: "
+            f"device='{active_info.get('name', 'unknown')}', "
+            f"rate={RATE}, format=S16_LE, channels={CHANNELS}"
         )
 
         # Publishers & Services
@@ -104,18 +141,56 @@ class AudioCaptureNode(Node):
         self.create_timer(0.01, self.audio_callback)
         self.get_logger().info("Audio Capture Node initialized. LISTENING...")
 
+    def _resolve_input_device_index(self, device_name: str):
+        """
+        Resolves an ALSA device string such as 'plughw:0,0' to a PyAudio input device index.
+        """
+        match = re.search(r'(?:plug)?hw:(\d+),(\d+)', str(device_name))
+        if not match:
+            self.get_logger().warn(
+                f"Unsupported audio_input_device format '{device_name}'. Expected values like 'plughw:0,0'."
+            )
+            return None
+
+        hw_token = f"hw:{int(match.group(1))},{int(match.group(2))}"
+
+        for i in range(self.p.get_device_count()):
+            info = self.p.get_device_info_by_index(i)
+            if int(info.get('maxInputChannels', 0)) < 1:
+                continue
+
+            name = str(info.get('name', ''))
+            if hw_token in name:
+                return i
+
+        return None
+
+    def _list_input_devices(self):
+        """
+        Returns a concise list of available PyAudio input devices for diagnostics.
+        """
+        devices = []
+        for i in range(self.p.get_device_count()):
+            info = self.p.get_device_info_by_index(i)
+            if int(info.get('maxInputChannels', 0)) < 1:
+                continue
+            devices.append(f"{i}:{info.get('name', 'unknown')}")
+        return devices
+
     def audio_callback(self):
         """
         The main loop that reads audio data, processes it, and checks for wake word detection and voice activity.
-        It uses a non-blocking check to ensure it only processes audio when enough data is available
+        Uses blocking read to ensure consistent data availability with plughw devices.
         """
 
-        # A non-blocking check that returns early if there is no audio data in the stream
-        if self.stream.get_read_available() < CHUNK_SIZE:
-            return 
-
-        # Read raw audio data from the microphone stream, and convert to a int16 numpy array
-        data = self.stream.read(CHUNK_SIZE, exception_on_overflow=False)
+        # Blocking read waits until CHUNK_SIZE samples are available, preventing starvation
+        try:
+            data = self.stream.read(CHUNK_SIZE, exception_on_overflow=False)
+        except IOError as e:
+            self.get_logger().warn(f"Audio read error: {e}", throttle_duration_sec=2.0)
+            return
+        
+        # Convert raw audio data to int16 numpy array
         audio_int16 = np.frombuffer(data, dtype=np.int16)
 
         # If the node is waiting for the wake word, add audio to the ring buffer and check for wake word detection
@@ -250,10 +325,12 @@ class AudioCaptureNode(Node):
 
         sound_to_play = random.choice(self.conversation_sound_files)
         try:
+            environment = os.environ.copy()
+            environment.update({"AUDIODRIVER": "alsa", "AUDIODEV": "hw:APE,0"})
             subprocess.run(
-                ['aplay', '-q', sound_to_play],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL
+                ['play', '-q', '-v', '0.5', sound_to_play, 'channels', '2', 'rate', '48k'],
+                env=environment,
+                check=True
             )
         except Exception as e:
             self.get_logger().warn(f"Failed to play conversation sound: {e}")

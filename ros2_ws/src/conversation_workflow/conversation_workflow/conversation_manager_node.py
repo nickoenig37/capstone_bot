@@ -88,7 +88,13 @@ class ConversationManagerNode(Node):
         # Play a random bootup sound to indicate the robot is now listening for user input
         if self.bootup_files:
             sound_to_play = random.choice(self.bootup_files)
-            subprocess.run(['aplay', '-q', sound_to_play])
+            environment = os.environ.copy()
+            environment.update({"AUDIODRIVER": "alsa", "AUDIODEV": "hw:APE,0"})
+            subprocess.run(
+                ['play', '-q', '-v', '0.5', sound_to_play, 'channels', '2', 'rate', '48k'],
+                env=environment,
+                check=True
+            )
 
     def on_user_text(self, msg):
         """

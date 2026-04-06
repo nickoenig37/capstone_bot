@@ -1,13 +1,14 @@
 import subprocess
+import os
 
 VOICE = "en-us+f4"  # Nasal formant
 PITCH = "0"         # High pitch
 SPEED = "170"       # Fast speed
-VOLUME = "20"       # Louder
+VOLUME = "0.5"      
 
 class TTS:
     """
-    The core logic for Text-to-Speech (TTS) using espeak-ng
+    The core logic for Text-to-Speech (TTS) using espeak-ng piped to SoX (play)
     """
     def speak(self, text):
         """
@@ -17,22 +18,56 @@ class TTS:
         if not text:
             return
 
-        print(f"[TTS] Speaking: '{text}'")
+        print(f"[TTS] Speaking: '{text}' at volume {VOLUME}")
         
-        command = [
+        # 1. Generate speech and output to stdout (--stdout) instead of speakers
+        espeak_command = [
             'espeak-ng',
-            '-v', VOICE,   # Voice variant
-            '-p', PITCH,   # Pitch (0-99)
-            '-s', SPEED,   # Speed (words per minute)
-            '-k', VOLUME,  # Volume amplification
+            '-v', VOICE,
+            '-p', PITCH,
+            '-s', SPEED,
+            '--stdout',  
             text
         ]
         
+        # 2. The play command reading from stdin ('-') with your hardware formatting
+        play_command = [
+            'play', 
+            '-v', VOLUME,  # SoX volume control
+            '-',           # Tells play to read from standard input
+            'channels', '2', 
+            'rate', '48k'
+        ]
+        
+        # 3. Set the required environment variables for the Jetson Orin Nano
+        custom_env = os.environ.copy()
+        custom_env["AUDIODRIVER"] = "alsa"
+        custom_env["AUDIODEV"] = "hw:APE,0"
+
         try:
-            # We use .run() to block execution until speech is done. This is critical so the robot doesn't start listening to itself.
-            subprocess.run(command, check=True)
-        except subprocess.CalledProcessError as e:
-            print(f"[TTS] Error running espeak: {e}")
+            # Start espeak-ng, catching its stdout
+            espeak_proc = subprocess.Popen(espeak_command, stdout=subprocess.PIPE)
+            
+            # Start play, feeding it espeak's stdout, and using your custom environment variables
+            play_proc = subprocess.Popen(
+                play_command, 
+                stdin=espeak_proc.stdout, 
+                env=custom_env
+            )
+            
+            # Allow espeak to cleanly close if the 'play' process exits early
+            espeak_proc.stdout.close()
+            
+            # .communicate() safely BLOCKS execution until the audio finishes playing
+            play_proc.communicate()
+            
+            if play_proc.returncode != 0:
+                print(f"[TTS] Warning: 'play' command exited with code {play_proc.returncode}")
+
+        except FileNotFoundError as e:
+            print(f"[TTS] Missing dependency: {e}. Ensure 'espeak-ng' and 'sox' are installed.")
+        except Exception as e:
+            print(f"[TTS] Error during playback: {e}")
 
 # ==========================================
 #  Standalone Test Mode: When this file is run directly, it simulates how the node would behave

@@ -227,17 +227,14 @@ class ToolExecutionNode(Node):
 
             # Play audio synchronously but cap playback length.
             try:
-                if SONG_PLAY_DURATION_SEC:
-                    subprocess.run(
-                        ['aplay', '-q', song_to_play],
-                        check=True,
-                        timeout=SONG_PLAY_DURATION_SEC
-                    )
-                else:
-                    subprocess.run(
-                        ['aplay', '-q', song_to_play],
-                        check=True
-                    )
+                environment = os.environ.copy()
+                environment.update({"AUDIODRIVER": "alsa", "AUDIODEV": "hw:APE,0"})
+                subprocess.run(
+                    ['play', '-q', '-v', '0.5', song_to_play, 'channels', '2', 'rate', '48k'],
+                    env=environment,
+                    check=True,
+                    timeout=SONG_PLAY_DURATION_SEC if SONG_PLAY_DURATION_SEC else None
+                )
             except subprocess.TimeoutExpired:
                 self.get_logger().info(
                     f"Stopped song after {SONG_PLAY_DURATION_SEC} seconds (playback cap)."
@@ -272,8 +269,11 @@ class ToolExecutionNode(Node):
             self.get_logger().info("Requested party time.")
 
             song_to_play = self.song_files.get("staying_alive")
+            environment = os.environ.copy()
+            environment.update({"AUDIODRIVER": "alsa", "AUDIODEV": "hw:APE,0"})
             subprocess.run(
-                ['aplay', '-q', song_to_play],
+                ['play', '-q', '-v', '0.5', song_to_play, 'channels', '2', 'rate', '48k'],
+                env=environment,
                 check=True
             )
         elif tool_name == "sleep":
