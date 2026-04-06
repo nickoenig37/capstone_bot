@@ -296,7 +296,7 @@ class RLWalk:
 
         return True, "Picture feedback triggered"
 
-    def request_party_time(self):
+    def request_party_time(self, play_music=False):
         """
         Trigger party time: play a sound and activate a light pattern for 30 seconds.
         """
@@ -305,7 +305,9 @@ class RLWalk:
         if not self.duck_config.projector:
             return False, "Projector is disabled in duck config"
 
-        
+        if play_music:
+            self.sounds.play("staying_alive.wav")
+        self.request_emote("action/party_time", blocking=True)
 
         return True, "Party time triggered"
 
@@ -316,7 +318,7 @@ class RLWalk:
         if not self.duck_config.speaker:
             return False, "Speaker is disabled in duck config"
 
-        accepted, reason = self.request_emote("snore", blocking=True)
+        accepted, reason = self.request_emote("action/snore", blocking=True)
         if not accepted:
             return False, reason
 
@@ -372,7 +374,10 @@ class RLWalk:
             )
             if self.buttons.dpad_up.triggered:
                 if self.emotes_active:
-                    self.request_emote("neck_dance")
+                    emotes = ["neck_dance", "retract_head", "sway_head", "tilt_head"]
+                    random_emote = np.random.choice(emotes)
+
+                    self.request_emote(f"neutral/{random_emote}", blocking=True)
                 else:
                     self.phase_frequency_factor_offset += 0.05
                     print(
@@ -381,7 +386,7 @@ class RLWalk:
 
             if self.buttons.dpad_down.triggered:
                 if self.emotes_active:
-                    self.request_emote("tilt_head")
+                    self.request_party_time(play_music=True)
                 else:
                     self.phase_frequency_factor_offset -= 0.05
                     print(
@@ -397,7 +402,10 @@ class RLWalk:
 
             if self.buttons.dpad_right.triggered:
                 if self.emotes_active:
-                    self.request_emote("shake_head")
+                    emotes = ["squat_wiggle", "squat", "wiggle"]
+                    random_emote = np.random.choice(emotes)
+
+                    self.request_emote(f"neutral/{random_emote}", blocking=True)
                 elif self.duck_config.projector:
                     self.projector.switch()
 

@@ -8,7 +8,7 @@ LEFT_EYE_PIN = board.D7   # Output pin for the left eye led. This is an SPI pin,
 RIGHT_EYE_PIN = board.D6  # Output pin for the right eye led. This is a GPIO pin. Using pin 31, which maps to D6
 
 class Eyes:
-    def __init__(self, blink_duration=0.1, min_interval=1.0, max_interval=4.0):
+    def __init__(self, blink_duration=0.1, min_interval=5.0, max_interval=10.0):
         # Setup left eye
         try:
             self.left_eye = digitalio.DigitalInOut(LEFT_EYE_PIN)

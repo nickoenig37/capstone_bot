@@ -1,5 +1,6 @@
 import numpy as np
 import torch
+import subprocess
 from silero_vad import load_silero_vad, VADIterator
 
 class VoiceActivityDetector:
@@ -54,35 +55,55 @@ class VoiceActivityDetector:
 
         return "speaking" if self.is_speaking else "silence"
 
+
 # ==========================================
 #  Standalone Test Mode: When this file is run directly, it simulates how the node would behave
 # ==========================================
 def main():
     """
-    An immediate test of the voice activity detector using the currently connected microphone.
-    This block ONLY runs if you execute: python voice_activity_detector.py
+    An immediate test of the voice activity detector using the currently connected microphone
+    via the `arecord` command line utility.
     """
 
     # Initialize the VAD
     vad = VoiceActivityDetector()
 
-    # Initialize PyAudio for microphone input
-    import pyaudio
-    CHUNK = 512
-    p = pyaudio.PyAudio()
-    stream = p.open(format=pyaudio.paInt16,
-                    channels=1,
-                    rate=16000,
-                    input=True,
-                    frames_per_buffer=CHUNK)
+    # Define the arecord command. 
+    # Omitting the filename makes it stream directly to stdout.
+    record_cmd = [
+        "arecord",
+        "-D", "plughw:0,0",
+        "-f", "S16_LE",
+        "-r", "16000",
+        "-c", "1",     # Force mono channel
+        "-q"           # Quiet mode (suppresses arecord's standard console output)
+    ]
+
+    print(f"Starting audio stream with command: {' '.join(record_cmd)}")
+    
+    # Start the subprocess, capturing stdout
+    process = subprocess.Popen(record_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    # 512 frames * 2 bytes per frame (16-bit audio) = 1024 bytes per chunk
+    CHUNK_FRAMES = 512
+    BYTES_PER_CHUNK = CHUNK_FRAMES * 2 
 
     print("Now listening for speech. Speak into the microphone...\n")
     
     # Run listener loop
     try:
         while True:
-            # Read an audio chunk from the microphone
-            data = stream.read(CHUNK, exception_on_overflow=False)
+            # Read exact chunk size from the subprocess stdout
+            data = process.stdout.read(BYTES_PER_CHUNK)
+            
+            if len(data) == 0:
+                print("\nAudio stream ended unexpectedly.")
+                break
+                
+            # If we get a partial chunk (e.g., stopping the script), skip it
+            if len(data) < BYTES_PER_CHUNK:
+                continue
+                
             audio_int16 = np.frombuffer(data, dtype=np.int16)
             
             # Feed the audio chunk to the VAD and get the current speech status
@@ -91,15 +112,15 @@ def main():
                 print("Speech commenced.", end='\r', flush=True)
             elif status == "end":
                 print("\nSpeech ended.")
-                print("\n" +"-" * 30 + "\n")
+                print("\n" + "-" * 30 + "\n")
                 vad.reset()
 
     except KeyboardInterrupt:
         print("\nInterrupted by user.")
     finally:
-        stream.stop_stream()
-        stream.close()
-        p.terminate()
+        # Gracefully terminate the ALSA recording process
+        process.terminate()
+        process.wait()
 
 if __name__ == "__main__":
     main()

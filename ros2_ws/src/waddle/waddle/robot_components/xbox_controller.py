@@ -30,6 +30,7 @@ class XBoxController:
         self.last_left_trigger = 0.0
         self.last_right_trigger = 0.0
         pygame.init()
+        pygame.mixer.quit()
         self.p1 = pygame.joystick.Joystick(0)
         self.p1.init()
         print(f"Loaded joystick with {self.p1.get_numaxes()} axes.")
