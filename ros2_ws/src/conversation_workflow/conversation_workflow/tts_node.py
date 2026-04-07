@@ -2,7 +2,7 @@
 
 import rclpy
 from rclpy.node import Node
-from std_msgs.msg import String, Bool
+from std_msgs.msg import String, Bool, Float32
 import threading
 import queue
 
@@ -23,6 +23,7 @@ class TTSNode(Node):
         
         # Load TTS engine
         self.tts = TTS()
+        self.sound_volume = 0.5
 
         # Create a thread-safe queue to hold incoming sentences from the LLM stream as responses come in sentences
         self.speech_queue = queue.Queue()
@@ -33,11 +34,16 @@ class TTSNode(Node):
         
         # Subscribe to the topic '/waddle/speak' of type String, executing speak_callback when a message is received
         self.subscription = self.create_subscription(String, '/waddle/speak', self.speak_callback, 10)
+        self.sound_volume_sub = self.create_subscription(Float32, '/walk/sound_volume', self.sound_volume_callback, 10)
         
         # Create a publisher to the topic '/waddle/speech_done' of type Bool, indicating when speech is finished for the manager node
         self.done_publisher = self.create_publisher(Bool, '/waddle/speech_done', 10)
         
         self.get_logger().info("TTS Node Ready. Listening on topic '/waddle/speak'")
+
+    def sound_volume_callback(self, msg: Float32):
+        self.sound_volume = max(0.0, min(5.0, float(msg.data)))
+        self.tts.set_volume(self.sound_volume)
 
     def speak_callback(self, msg):
         """

@@ -2,7 +2,7 @@
 
 import rclpy
 from rclpy.node import Node
-from std_msgs.msg import Bool
+from std_msgs.msg import Bool, Float32
 import pyaudio
 import numpy as np
 import os
@@ -20,7 +20,7 @@ from conversation_workflow.components.voice_activity_detector.voice_activity_det
 CHUNK_SIZE = 512                      # Number of audio samples per frame (must be 512 for Silero VAD at 16kHz)
 RATE = 16000                          # Sample rate in Hz for the microphone input
 CHANNELS = 1                          # Mono input, equivalent to arecord default channel count
-ALSA_INPUT_DEVICE = "plughw:0,0"      # Match arecord -D plughw:0,0
+ALSA_INPUT_DEVICE = "plughw:2,0"      # Match arecord -D plughw:2,0
 PRE_WAKE_BUFFER_SEC = 5               # Amount of audio (in seconds) to keep in the ring buffer before wake word detection, to capture pre-wake context
 MODEL_PATH = "waddle_wake_word.onnx"  # Default model filename for wake word detection
 THRESHOLD = 0.25                      # Detection threshold for the wake word model
@@ -93,6 +93,7 @@ class AudioCaptureNode(Node):
         self.silence_duration_sec = 0.0
         self.follow_up_duration_sec = 0.0
         self.is_first_utterance_after_wake = False
+        self.sound_volume = 0.5
 
         # Audio Stream
         self.p = pyaudio.PyAudio()
@@ -136,10 +137,14 @@ class AudioCaptureNode(Node):
         self.timeout_pub = self.create_publisher(Bool, '/waddle/follow_up_timeout', 10)
         self.ready_sub = self.create_subscription(Bool, '/waddle/ready_for_follow_up', self.ready_callback, 10)
         self.end_sub = self.create_subscription(Bool, '/waddle/end_conversation', self.end_callback, 10)
+        self.sound_volume_sub = self.create_subscription(Float32, '/walk/sound_volume', self.sound_volume_callback, 10)
 
         # Read the mic fast enough to prevent ALSA buffer overflows
         self.create_timer(0.01, self.audio_callback)
         self.get_logger().info("Audio Capture Node initialized. LISTENING...")
+
+    def sound_volume_callback(self, msg: Float32):
+        self.sound_volume = max(0.0, min(5.0, float(msg.data)))
 
     def _resolve_input_device_index(self, device_name: str):
         """
@@ -328,7 +333,7 @@ class AudioCaptureNode(Node):
             environment = os.environ.copy()
             environment.update({"AUDIODRIVER": "alsa", "AUDIODEV": "hw:APE,0"})
             subprocess.run(
-                ['play', '-q', '-v', '0.5', sound_to_play, 'channels', '2', 'rate', '48k'],
+                ['play', '-q', '-v', f'{self.sound_volume}', sound_to_play, 'channels', '2', 'rate', '48k'],
                 env=environment,
                 check=True
             )

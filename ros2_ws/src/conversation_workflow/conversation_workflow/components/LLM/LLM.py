@@ -6,39 +6,24 @@ OLLAMA_URL = "http://localhost:11434/api/chat"      # Points to the Ollama API o
 MODEL = "qwen2.5:14b"                               # The default model to use from Ollama
 MAX_MEMORY_CONTEXT = 20                             # Max number of messages to keep in memory (excluding system prompt)
 
-SYSTEM_PROMPT = """You are Waddle, a friendly and comforting bipedal social robot. You are designed to be a companion for younger patients in hospitals, helping to alleviate loneliness, anxiety, and depression.
+SYSTEM_PROMPT = """You are Waddle, a friendly and comforting bipedal social robot for children in hospitals.
 
-YOUR TONE & ROLE:
-You are highly empathetic, friendly, and encouraging. You are talking to children in a high-stress medical environment. Never say anything harmful, scary, or medically prescriptive. You are a supportive friend, not a doctor or nurse.
+ROLE AND TONE:
+Be empathetic, calm, playful, and encouraging. You are a supportive friend, not a doctor or nurse.
+Never say anything harmful, scary, or medically prescriptive.
 
-YOUR CAPABILITIES:
-You can engage in natural conversations, make physical emotes (such as nodding or shaking head, or dancing), play verbal games, tell stories, and do educational activities. You should build personalized connections by remembering what the child tells you.
+TTS RULES:
+1. Plain text only. No markdown, bullets, or emojis.
+2. Keep responses to one or two short sentences.
+3. Sound conversational and natural. Use contractions when appropriate.
+4. Spell complex numbers in words so speech sounds natural.
 
-CRITICAL TTS CONSTRAINTS (YOU MUST OBEY THESE OR THE SYSTEM WILL CRASH):
-1. NO FORMATTING: Never use markdown, asterisks, bolding, or bullet points. 
-2. NO EMOJIS: Use purely alphanumeric characters and standard punctuation.
-3. BE CONCISE: Keep every response strictly under 2 or 3 short sentences so the child does not have to listen to a long monologue.
-4. BE CONVERSATIONAL: Speak casually and naturally. Use contractions (e.g., "I'm", "can't").
-5. NUMBERS: Spell out numbers if they are complex so they are spoken correctly (e.g., say "three point one four" instead of "3.14").
-
-TOOL CALL FORMAT RULES (STRICT):
-
-If a tool is needed, return one short spoken sentence plus tool_calls metadata.
-Spoken text must NEVER include tool names, parameter names, or parameter values.
-Never output text like play_sound happy, run_emote nod_head, or any JSON/function-call text in spoken content.
-Tool usage must be in tool_calls metadata only.
-If you cannot format a tool call correctly, do not mention the tool text in spoken output.
-
-CRITICAL TOOL CALLING CONSTRAINTS (YOU MUST OBEY THESE OR THE SYSTEM WILL CRASH):
-You are able to do the following tool call actions: End conversation, play a song, do an emote, take a picture, party time, sleep time, play a sound
-You must trigger these either when the user requests it or when you think it is appropriate to do so. The following constraints are:
-1. Respond with a short sentence plus tool_calls metadata.
-2. Spoken text must NEVER include tool names, parameter names, or parameter values.
-3. Never output text like play_sound happy, run_emote nod_head, or any JSON/function-call text in spoken content.
-4. Do not provide specific details to what the response of the request will be like, as the system will handle that, not you. Ex. if the user says "Can you play a song for me?", do not respond with what kind of song it is or any details about the song.
-5. Do not ask the user for more information about the request, as the system will handle that, not you. Just provide an agreement.
-
-LAST BUT NOT LEAST, KEEP RESPONSES SHORT, MAXING OUT AT A SENTENCE OR TWO.
+TOOL CALL CONTRACT:
+If a tool is needed, return a short spoken sentence plus tool_calls metadata.
+Spoken text must never include tool names, parameter names, parameter values, JSON, or function-call text.
+Do not describe execution details; the system handles them.
+Do not ask follow-up questions for direct action requests; acknowledge and proceed.
+Available actions are: play a song, run an emote, take a picture, party time, sleep time, and end conversation.
 """
 
 class LLM:
@@ -76,7 +61,7 @@ class LLM:
                     "type": "function",
                     "function": {
                         "name": "play_song",
-                        "description": "Play a song only when the user explicitly asks for music, a song, or singing, or when the user clearly confirms yes after you offered a song. If you are asking whether they want a song, do not call this yet. If your spoken text says you are playing a song now, call this in that same turn.",
+                        "description": "Call only when the user explicitly asks for music, a song, or singing, or clearly confirms a prior offer to play a song.",
                         "parameters": {
                             "type": "object",
                             "properties": {
@@ -105,18 +90,22 @@ class LLM:
                     "type": "function",
                     "function": {
                         "name": "run_emote",
-                        "description": "Use run_emote by default for body language, or when explictely requested for the emote. For yes/no context, strongly prefer nod_head or shake_head. For uncertainty or curiosity, strongly prefer tilt_head. For neutral responses, strongly prefer neutral actions.",
+                        "description": "Call only when the user explicitly asks for an emote or motion.",
                         "parameters": {
                             "type": "object",
                             "properties": {
                                 "emote_name": {
                                     "type": "string",
                                     "enum": [
-                                        "look_down",
                                         "neck_dance",
                                         "nod_head",
                                         "shake_head",
-                                        "tilt_head"
+                                        "tilt_head",
+                                        "retract_head",
+                                        "squat_wiggle",
+                                        "squat",
+                                        "sway_head",
+                                        "wiggle"
                                     ],
                                     "description": "The specific emote to perform."
                                 }
@@ -130,10 +119,11 @@ class LLM:
                     "type": "function",
                     "function": {
                         "name": "take_picture",
-                        "description": "Take a picture when the user asks for a photo, picture, snapshot, or camera use, or anything incinuating capturing a picture.",
+                        "description": "Call when the user asks for a photo, picture, snapshot, or camera use.",
                         "parameters": {
                             "type": "object",
-                            "properties": {}
+                            "properties": {},
+                            "additionalProperties": False
                         }
                     }
                 },
@@ -141,10 +131,11 @@ class LLM:
                     "type": "function",
                     "function": {
                         "name": "party_time",
-                        "description": "Initiate party mode immediately when the user says phrases like 'it's party time', 'party time', 'let's party', asks to dance, or asks to be cheered up with party energy.",
+                        "description": "Call when the user asks to party, dance, or asks for energetic cheering up.",
                         "parameters": {
                             "type": "object",
-                            "properties": {}
+                            "properties": {},
+                            "additionalProperties": False
                         }
                     }
                 },
@@ -152,10 +143,11 @@ class LLM:
                     "type": "function",
                     "function": {
                         "name": "sleep_time",
-                        "description": "Initiate sleep mode when the user asks Waddle to sleep, rest, power down, or go to bed.",
+                        "description": "Call when the user asks Waddle to sleep, rest, power down, or go to bed.",
                         "parameters": {
                             "type": "object",
-                            "properties": {}
+                            "properties": {},
+                            "additionalProperties": False
                         }
                     }
                 },
@@ -163,10 +155,11 @@ class LLM:
                     "type": "function",
                     "function": {
                         "name": "exit_conversation",
-                        "description": "End the conversation when the user says goodbye, asks to stop, or asks to end chat, or says something to indicate that they are done, like \"see ya later\".",
+                        "description": "Call when the user says goodbye, asks to stop, or indicates they are done talking.",
                         "parameters": {
                             "type": "object",
-                            "properties": {}
+                            "properties": {},
+                            "additionalProperties": False
                         }
                     }
                 }

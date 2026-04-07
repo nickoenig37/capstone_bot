@@ -4,12 +4,18 @@ import os
 VOICE = "en-us+f4"  # Nasal formant
 PITCH = "0"         # High pitch
 SPEED = "170"       # Fast speed
-VOLUME = "0.5"      
 
 class TTS:
     """
     The core logic for Text-to-Speech (TTS) using espeak-ng piped to SoX (play)
     """
+    def __init__(self, volume=0.5):
+        self.set_volume(volume)
+
+    def set_volume(self, volume):
+        clamped_volume = max(0.0, min(1.0, float(volume)))
+        self.volume = f"{clamped_volume:.2f}"
+
     def speak(self, text):
         """
         Synthesizes speech and BLOCKS until audio is finished playing.
@@ -18,7 +24,7 @@ class TTS:
         if not text:
             return
 
-        print(f"[TTS] Speaking: '{text}' at volume {VOLUME}")
+        print(f"[TTS] Speaking: '{text}' at volume {self.volume}")
         
         # 1. Generate speech and output to stdout (--stdout) instead of speakers
         espeak_command = [
@@ -33,7 +39,7 @@ class TTS:
         # 2. The play command reading from stdin ('-') with your hardware formatting
         play_command = [
             'play', 
-            '-v', VOLUME,  # SoX volume control
+            '-v', self.volume,  # SoX volume control
             '-',           # Tells play to read from standard input
             'channels', '2', 
             'rate', '48k'

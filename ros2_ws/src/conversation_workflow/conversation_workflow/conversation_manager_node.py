@@ -8,7 +8,7 @@ from enum import Enum, auto
 import rclpy
 from rclpy.node import Node
 from rclpy.action import ActionClient
-from std_msgs.msg import Bool, String
+from std_msgs.msg import Bool, String, Float32
 from ament_index_python import get_package_share_directory
 
 from conversation_workflow.action import ExecuteToolCall
@@ -28,6 +28,7 @@ class ConversationManagerNode(Node):
         self.state = ManagerState.IDLE
         self.pending_tool_call = None
         self.is_timeout_closing_speech = False
+        self.sound_volume = 0.5
 
         # Short lines used when the user does not provide a follow-up in time.
         self.timeout_follow_up_lines = [
@@ -62,6 +63,7 @@ class ConversationManagerNode(Node):
         self.create_subscription(Bool, '/waddle/speech_done', self.on_tts_done, 10)                 # TTS Done: When TTS has finished speaking and the robot can return to idle
         self.create_subscription(Bool, '/waddle/follow_up_timeout', self.on_follow_up_timeout, 10)  # Follow-up Timeout: When the user does not speak within the follow-up timeout window and the robot should reset to idle
         self.create_subscription(String, '/waddle/pending_tool', self.on_pending_tool_call, 10)     # Pending Tool: When the LLM has triggered a tool that the manager must start execution
+        self.create_subscription(Float32, '/walk/sound_volume', self.on_sound_volume, 10)
 
         # --- Define the outputs, the publishers/services that the Manager uses ---
         self.llm_pub = self.create_publisher(String, '/waddle/llm_input', 10)                       # LLM Input: To send text that the human said to the LLM node
@@ -71,6 +73,9 @@ class ConversationManagerNode(Node):
         self.tool_client = ActionClient(self, ExecuteToolCall, 'execute_tool_call')                 # Tool Execution: To send tool calls to the execution node
 
         self.get_logger().info("Manager Ready. State: IDLE")
+
+    def on_sound_volume(self, msg: Float32):
+        self.sound_volume = max(0.0, min(5.0, float(msg.data)))
 
     # --- Event Handlers ---
     def on_wake_detected(self, msg):
@@ -91,7 +96,7 @@ class ConversationManagerNode(Node):
             environment = os.environ.copy()
             environment.update({"AUDIODRIVER": "alsa", "AUDIODEV": "hw:APE,0"})
             subprocess.run(
-                ['play', '-q', '-v', '0.5', sound_to_play, 'channels', '2', 'rate', '48k'],
+                ['play', '-q', '-v', f'{self.sound_volume}', sound_to_play, 'channels', '2', 'rate', '48k'],
                 env=environment,
                 check=True
             )

@@ -41,6 +41,7 @@ class RLWalk:
         polynomial_coefficients_path: str = "./config/model/polynomial_coefficients.pkl",
         emotes_path: str = "./config/emotes",
         sounds_path: str = "./config/sounds",
+        sound_volume: float = 0.5,
         serial_port: str = "/dev/ttyACM0",
         control_freq: float = 50,
         pid=[30, 0, 0],
@@ -61,6 +62,8 @@ class RLWalk:
         self.sleep_restore_deadline = None
         self._prev_eye_blinking = None
         self._prev_projector_state = None
+        self.sound_volume_step = 0.05
+        self.sound_volume = max(0.0, min(1.0, float(sound_volume)))
 
         self.commands = commands
         self.pitch_bias = pitch_bias
@@ -143,10 +146,22 @@ class RLWalk:
             self.projector = Projector()
         if self.duck_config.speaker:
             self.sounds = Sounds(
-                volume=1.0, sound_directory=sounds_path
+                volume=self.sound_volume, sound_directory=sounds_path
             )
         if self.duck_config.antennas:
             self.antennas = Antennas()
+
+    def set_sound_volume(self, volume):
+        self.sound_volume = max(0.0, min(5.0, float(volume)))
+
+        if self.duck_config.speaker:
+            self.sounds.set_volume(self.sound_volume)
+
+    def adjust_sound_volume(self, delta):
+        old_volume = self.sound_volume
+        self.set_sound_volume(old_volume + delta)
+        if self.sound_volume != old_volume:
+            print(f"Sound volume set to {self.sound_volume:.2f}")
 
     def get_obs(self):
 
@@ -409,10 +424,11 @@ class RLWalk:
                 elif self.duck_config.projector:
                     self.projector.switch()
 
-            if self.buttons.LB.is_pressed:
-                self.phase_frequency_factor = 1.3
-            else:
-                self.phase_frequency_factor = 1.0
+            if self.buttons.LB.triggered:
+                self.adjust_sound_volume(-self.sound_volume_step)
+
+            if self.buttons.RB.triggered:
+                self.adjust_sound_volume(self.sound_volume_step)
 
             if self.buttons.X.triggered:
                 self.emotes_active = not self.emotes_active
@@ -589,6 +605,7 @@ if __name__ == "__main__":
         help="replay the observations from a previous run (can be from the robot or from mujoco)",
     )
     parser.add_argument("--cutoff_frequency", type=float, default=None)
+    parser.add_argument("--sound_volume", type=float, default=0.5)
 
     args = parser.parse_args()
     pid = [args.p, args.i, args.d]
@@ -607,6 +624,7 @@ if __name__ == "__main__":
         save_obs=args.save_obs,
         replay_obs=args.replay_obs,
         cutoff_frequency=args.cutoff_frequency,
+        sound_volume=args.sound_volume,
     )
     print("Done instantiating RLWalk")
     rl_walk.run()

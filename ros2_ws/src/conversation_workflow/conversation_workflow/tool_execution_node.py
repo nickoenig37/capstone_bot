@@ -8,7 +8,7 @@ import time
 import rclpy
 from rclpy.action import ActionServer
 from rclpy.node import Node
-from std_msgs.msg import String
+from std_msgs.msg import String, Float32
 from std_msgs.msg import Empty
 from ament_index_python import get_package_share_directory
 from conversation_workflow.action import ExecuteToolCall
@@ -36,6 +36,8 @@ class ToolExecutionNode(Node):
         self._picture_pub = self.create_publisher(Empty, '/walk/request_picture', 10)
         self._party_pub = self.create_publisher(Empty, '/walk/request_party_time', 10)
         self._sleep_pub = self.create_publisher(Empty, '/walk/request_sleep', 10)
+        self._sound_volume_sub = self.create_subscription(Float32, '/walk/sound_volume', self.on_sound_volume, 10)
+        self.sound_volume = 0.5
         self._tool_completion_phrases = {
             "play_song": {
                 "random": [
@@ -147,6 +149,9 @@ class ToolExecutionNode(Node):
 
         self.get_logger().info("Tool Execution Node Ready.")
 
+    def on_sound_volume(self, msg: Float32):
+        self.sound_volume = max(0.0, min(5.0, float(msg.data)))
+
     def _extract_emote_name(self, args: dict) -> str:
         """
         Extract an emote name from tool args using common key variants.
@@ -230,7 +235,7 @@ class ToolExecutionNode(Node):
                 environment = os.environ.copy()
                 environment.update({"AUDIODRIVER": "alsa", "AUDIODEV": "hw:APE,0"})
                 subprocess.run(
-                    ['play', '-q', '-v', '0.5', song_to_play, 'channels', '2', 'rate', '48k'],
+                    ['play', '-q', '-v', f'{self.sound_volume}', song_to_play, 'channels', '2', 'rate', '48k'],
                     env=environment,
                     check=True,
                     timeout=SONG_PLAY_DURATION_SEC if SONG_PLAY_DURATION_SEC else None
@@ -272,7 +277,7 @@ class ToolExecutionNode(Node):
             environment = os.environ.copy()
             environment.update({"AUDIODRIVER": "alsa", "AUDIODEV": "hw:APE,0"})
             subprocess.run(
-                ['play', '-q', '-v', '0.5', song_to_play, 'channels', '2', 'rate', '48k'],
+                ['play', '-q', '-v', f'{self.sound_volume}', song_to_play, 'channels', '2', 'rate', '48k'],
                 env=environment,
                 check=True
             )

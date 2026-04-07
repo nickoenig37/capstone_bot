@@ -7,7 +7,7 @@ import time
 
 class Sounds:
     def __init__(self, volume=1.0, sound_directory="./"):
-        self.volume = str(volume) 
+        self.volume = str(volume)
         self.sound_directory = sound_directory
         self.sounds = {}
         self.ok = True
@@ -42,6 +42,9 @@ class Sounds:
         if len(self.sounds) == 0:
             print("No sound files found in the directory.")
             self.ok = False
+
+    def set_volume(self, volume):
+        self.volume = str(volume)
 
     def _audio_worker(self):
         while True:
