@@ -430,6 +430,12 @@ class RLWalk:
             if self.buttons.RB.triggered:
                 self.adjust_sound_volume(self.sound_volume_step)
 
+            if self.buttons.LT.triggered:
+                print(f"LT pressed")
+
+            if self.buttons.RT.triggered:
+                print(f"RT pressed")
+
             if self.buttons.X.triggered:
                 self.emotes_active = not self.emotes_active
                 print(f"Emotes active: {self.emotes_active}")

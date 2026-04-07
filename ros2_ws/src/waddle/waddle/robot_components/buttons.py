@@ -35,18 +35,24 @@ class Buttons:
         self.Y = Button()
         self.LB = Button()
         self.RB = Button()
+        self.LT = Button()
+        self.RT = Button()
         self.dpad_up = Button()
         self.dpad_down = Button()
         self.dpad_left = Button()
         self.dpad_right = Button()
 
-    def update(self, A, B, X, Y, LB, RB, dpad_up, dpad_down, dpad_left, dpad_right):
+    def update(
+        self, A, B, X, Y, LB, RB, LT, RT, dpad_up, dpad_down, dpad_left, dpad_right
+    ):
         self.A.update(A)
         self.B.update(B)
         self.X.update(X)
         self.Y.update(Y)
         self.LB.update(LB)
         self.RB.update(RB)
+        self.LT.update(LT)
+        self.RT.update(RT)
         self.dpad_up.update(dpad_up)
         self.dpad_down.update(dpad_down)
         self.dpad_left.update(dpad_left)
@@ -61,35 +67,21 @@ if __name__ == "__main__":
         from robot_components.xbox_controller import XBoxController
 
     xbox_controller = XBoxController(30)
-    buttons = Buttons()
     while True:
-
-        (
-            _,
-            A_pressed,
-            B_pressed,
-            X_pressed,
-            Y_pressed,
-            LB_pressed,
-            RB_pressed,
-            _,
-            _,
-            up_down,
-        ) = xbox_controller.get_last_command()
-
-        buttons.update(
-            A_pressed,
-            B_pressed,
-            X_pressed,
-            Y_pressed,
-            LB_pressed,
-            RB_pressed,
-            up_down == 1,
-            up_down == -1,
-            dpad_left == -1,
-            dpad_right == 1
+        _, buttons, _, _ = xbox_controller.get_last_command()
+        print(
+            buttons.dpad_up.triggered,
+            buttons.dpad_up.is_pressed,
+            buttons.dpad_down.triggered,
+            buttons.dpad_down.is_pressed,
+            buttons.dpad_left.triggered,
+            buttons.dpad_left.is_pressed,
+            buttons.dpad_right.triggered,
+            buttons.dpad_right.is_pressed,
+            buttons.LT.triggered,
+            buttons.LT.is_pressed,
+            buttons.RT.triggered,
+            buttons.RT.is_pressed,
         )
-
-        print(buttons.dpad_up.triggered, buttons.dpad_up.is_pressed, buttons.dpad_down.triggered, buttons.dpad_down.is_pressed, buttons.dpad_left.triggered, buttons.dpad_left.is_pressed, buttons.dpad_right.triggered, buttons.dpad_right.is_pressed)
 
         time.sleep(0.05)
