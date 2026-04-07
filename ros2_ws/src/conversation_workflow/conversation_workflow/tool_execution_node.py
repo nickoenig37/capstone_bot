@@ -230,6 +230,11 @@ class ToolExecutionNode(Node):
 
             self.get_logger().info(f"Playing song: {song_to_play}")
 
+            # Request the dance emote
+            emote_msg = String()
+            emote_msg.data = "action/party_time"
+            self._walk_emote_pub.publish(emote_msg)
+
             # Play audio synchronously but cap playback length.
             try:
                 environment = os.environ.copy()
@@ -257,6 +262,11 @@ class ToolExecutionNode(Node):
                 result.success = False
                 result.message = "Missing emote name in tool_args."
                 return result
+
+            if emote_name in ["nod_head", "shake_head"]:
+                emote_name = f"action/{emote_name}"
+            else:
+                emote_name = f"neutral/{emote_name}"
 
             emote_msg = String()
             emote_msg.data = emote_name

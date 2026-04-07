@@ -63,6 +63,10 @@ class RLWalk:
         self.emote_resume_deadline = None
         self.sleep_restore_deadline = None
         self._prev_eye_blinking = None
+        self._prev_eye_state = None
+        self._party_time_led_flash_active = False
+        self._party_time_led_flash_on = False
+        self._party_time_led_flash_last_toggle_t = None
         self._prev_projector_state = None
         self.stand_hold_active = False
         self.stand_hold_transition_duration = 0.8
@@ -425,12 +429,14 @@ class RLWalk:
         """
         if not self.duck_config.speaker:
             return False, "Speaker is disabled in duck config"
-        if not self.duck_config.projector:
-            return False, "Projector is disabled in duck config"
 
         if play_music:
             self.sounds.play("staying_alive.wav")
-        self.request_emote("action/party_time", blocking=True)
+        accepted, reason = self.request_emote("action/party_time", blocking=True)
+        if not accepted:
+            return False, reason
+
+        self._start_party_time_led_flash()
 
         return True, "Party time triggered"
 
@@ -479,11 +485,60 @@ class RLWalk:
 
         self.sleep_restore_deadline = None
 
+    def _start_party_time_led_flash(self):
+        if not self.duck_config.eyes or self._party_time_led_flash_active:
+            return
+
+        self._prev_eye_blinking = self.eyes.is_blinking
+        self._prev_eye_state = self.eyes.left_eye.value
+        self.eyes.is_blinking = False
+        self.eyes._set_eyes(True)
+
+        self._party_time_led_flash_active = True
+        self._party_time_led_flash_on = True
+        self._party_time_led_flash_last_toggle_t = time.time()
+
+    def _restore_party_time_leds(self):
+        if not self.duck_config.eyes or not self._party_time_led_flash_active:
+            return
+
+        if self._prev_eye_blinking is not None:
+            self.eyes.is_blinking = self._prev_eye_blinking
+        if self._prev_eye_state is not None:
+            self.eyes._set_eyes(self._prev_eye_state)
+
+        self._prev_eye_blinking = None
+        self._prev_eye_state = None
+        self._party_time_led_flash_active = False
+        self._party_time_led_flash_on = False
+        self._party_time_led_flash_last_toggle_t = None
+
+    def _update_party_time_led_flash(self):
+        if not self.duck_config.eyes or not self._party_time_led_flash_active:
+            return
+
+        if not self.emote_manager.playing and self.pending_emote_path is None and not self.current_emote_blocking:
+            self._restore_party_time_leds()
+            return
+
+        now = time.time()
+        if self._party_time_led_flash_last_toggle_t is None:
+            self._party_time_led_flash_last_toggle_t = now
+            return
+
+        if now - self._party_time_led_flash_last_toggle_t < 0.12:
+            return
+
+        self._party_time_led_flash_on = not self._party_time_led_flash_on
+        self.eyes._set_eyes(self._party_time_led_flash_on)
+        self._party_time_led_flash_last_toggle_t = now
+
     def step(self):
         if self._stopped:
             return False
 
         self._restore_sleep_visuals_if_due()
+        self._update_party_time_led_flash()
         self._maybe_clear_stand_hold_after_emote()
 
         if self.pending_emote_path is not None and self._stand_hold_ready_for_emote():
