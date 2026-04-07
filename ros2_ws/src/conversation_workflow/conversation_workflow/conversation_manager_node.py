@@ -30,6 +30,16 @@ class ConversationManagerNode(Node):
         self.is_timeout_closing_speech = False
         self.sound_volume = 0.5
         self.enable_conversation = False
+        self.no_tool_tts_neutral_emote_chance = 0.30
+        self.neutral_emote_options = [
+            "neutral/neck_dance",
+            "neutral/retract_head",
+            "neutral/squat",
+            "neutral/squat_wiggle",
+            "neutral/sway_head",
+            "neutral/tilt_head",
+            "neutral/wiggle"
+        ]
 
         # Short lines used when the user does not provide a follow-up in time.
         self.timeout_follow_up_lines = [
@@ -73,6 +83,7 @@ class ConversationManagerNode(Node):
         self.interrupt_speech_pub = self.create_publisher(Bool, '/waddle/interrupt_speech', 10)     # Speech Interrupt: To force TTS to stop immediately
         self.end_pub = self.create_publisher(Bool, '/waddle/end_conversation', 10)                  # End Conversation: To signal to the audio node to listen for the wake word
         self.ready_pub = self.create_publisher(Bool, '/waddle/ready_for_follow_up', 10)             # Ready for Follow-up: To signal to the audio node to listen for follow up
+        self.walk_emote_pub = self.create_publisher(String, '/walk/request_emote', 10)              # Walk Emote: Request a body emote from the walk node
         self.tool_client = ActionClient(self, ExecuteToolCall, 'execute_tool_call')                 # Tool Execution: To send tool calls to the execution node
 
         self.get_logger().info("Manager Ready. State: IDLE")
@@ -208,6 +219,14 @@ class ConversationManagerNode(Node):
                 return
 
             self.get_logger().info("Interaction Complete. Returning to Waiting for explicit follow-up or timeout.")
+
+            # If no tool call was requested, occasionally add a neutral emote for extra expressiveness.
+            if self.neutral_emote_options and random.random() < self.no_tool_tts_neutral_emote_chance:
+                emote_msg = String()
+                emote_msg.data = random.choice(self.neutral_emote_options)
+                self.walk_emote_pub.publish(emote_msg)
+                self.get_logger().info(f"No tool call this turn. Requested random neutral emote: {emote_msg.data}")
+
             self.state = ManagerState.WAITING_FOR_FOLLOW_UP
 
             # Broadcast to the audio node that it can start listening
