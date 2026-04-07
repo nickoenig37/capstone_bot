@@ -27,7 +27,10 @@ class EmoteManager:
         self.frame_time = 0.0
         # Capture the robot's state at the exact moment the emote starts
         self.start_pose = current_positions.copy()
-        self.target_pose = self.keyframes[0]['joints']
+        # Build a cumulative target pose so joints omitted in later frames keep
+        # their last commanded value instead of dropping out.
+        self.target_pose = self.start_pose.copy()
+        self.target_pose.update(self.keyframes[0]['joints'])
         print(f"Started playing emote: {filename}")
 
     def step(self, dt, current_positions):
@@ -57,6 +60,7 @@ class EmoteManager:
                 self.playing = False
                 print("Emote finished.")
             else:
-                self.target_pose = self.keyframes[self.current_frame_idx]['joints']
+                self.target_pose = self.start_pose.copy()
+                self.target_pose.update(self.keyframes[self.current_frame_idx]['joints'])
 
         return cmd_pose

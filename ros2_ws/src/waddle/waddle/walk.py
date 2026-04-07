@@ -59,6 +59,8 @@ class RLWalk:
         self.pending_emote_blocking = False
         self.current_emote_blocking = False
         self.current_emote_hold_pose = None
+        self.current_emote_auto_resume_delay = None
+        self.emote_resume_deadline = None
         self.sleep_restore_deadline = None
         self._prev_eye_blinking = None
         self._prev_projector_state = None
@@ -253,8 +255,23 @@ class RLWalk:
             current_pos_dict = dict(zip(joint_names, current_pos_array))
             self.emote_manager.play(self.pending_emote_path, current_pos_dict)
             self.current_emote_blocking = self.pending_emote_blocking
+            self.emote_resume_deadline = None
             self.current_emote_hold_pose = current_pos_dict.copy() if self.pending_emote_blocking else None
             self.pending_emote_blocking = False
+
+    def _stand_hold_ready_for_emote(self):
+        return self.stand_hold_active and self.stand_hold_transition_start_t is None
+
+    def _maybe_clear_stand_hold_after_emote(self):
+        if self.emote_resume_deadline is None:
+            return
+
+        if time.time() < self.emote_resume_deadline:
+            return
+
+        self.emote_resume_deadline = None
+        self.current_emote_auto_resume_delay = None
+        self.clear_stand_hold()
 
     def _apply_emote_overrides(self, action_dict):
         """
@@ -276,6 +293,8 @@ class RLWalk:
             action_dict[joint_name] = position
 
         if not self.emote_manager.playing:
+            if self.current_emote_blocking and self.current_emote_auto_resume_delay is not None:
+                self.emote_resume_deadline = time.time() + self.current_emote_auto_resume_delay
             self.current_emote_blocking = False
             self.current_emote_hold_pose = None
 
@@ -315,6 +334,8 @@ class RLWalk:
         self.stand_hold_active = False
         self.stand_hold_transition_start_t = None
         self.stand_hold_start_pose = None
+        self.emote_resume_deadline = None
+        self.current_emote_auto_resume_delay = None
 
     def _get_stand_hold_action_dict(self):
         target_pose = np.array(self.init_pos.copy())
@@ -333,7 +354,7 @@ class RLWalk:
 
         return make_action_dict(target_pose, list(self.hwi.joints.keys()))
 
-    def request_emote(self, emote_name, blocking=False):
+    def request_emote(self, emote_name, blocking=False, auto_resume_delay=1.0):
         """
         Sets emote to the next pending emote to be played in the control loop.
         It is designed this way to allow the ROS node to allow other nodes to request emotes.
@@ -345,8 +366,14 @@ class RLWalk:
         if not os.path.exists(emote_file):
             return False, f"Emote file does not exist: {emote_file}"
 
+        if not self.stand_hold_active:
+            accepted, reason = self.request_stand_hold()
+            if not accepted:
+                return False, reason
+
         self.pending_emote_path = emote_file
         self.pending_emote_blocking = blocking
+        self.current_emote_auto_resume_delay = auto_resume_delay
 
         print(f"Emote requested: {emote_name}")
         return True, f"Queued emote '{emote_name}'"
@@ -414,7 +441,9 @@ class RLWalk:
         if not self.duck_config.speaker:
             return False, "Speaker is disabled in duck config"
 
-        accepted, reason = self.request_emote("action/snore", blocking=True)
+        accepted, reason = self.request_emote(
+            "action/snore", blocking=True, auto_resume_delay=None
+        )
         if not accepted:
             return False, reason
 
@@ -455,8 +484,9 @@ class RLWalk:
             return False
 
         self._restore_sleep_visuals_if_due()
+        self._maybe_clear_stand_hold_after_emote()
 
-        if self.pending_emote_path is not None:
+        if self.pending_emote_path is not None and self._stand_hold_ready_for_emote():
             self.play_pending_emote()
             self.pending_emote_path = None
 

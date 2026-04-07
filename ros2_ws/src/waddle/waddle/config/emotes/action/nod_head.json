@@ -2,31 +2,31 @@
     {
         "duration": 0.25,
         "joints": {
-            "head_pitch": -0.45
+            "head_pitch": -0.25
         }
     },
     {
         "duration": 0.5,
         "joints": {
-            "head_pitch": 0.45
+            "head_pitch": 0.25
         }
     },
     {
         "duration": 0.5,
         "joints": {
-            "head_pitch": -0.45
+            "head_pitch": -0.25
         }
     },
     {
         "duration": 0.5,
         "joints": {
-            "head_pitch": 0.45
+            "head_pitch": 0.25
         }
     },
     {
         "duration": 0.5,
         "joints": {
-            "head_yaw": 0
+            "head_pitch": 0
         }
     }
 ]
