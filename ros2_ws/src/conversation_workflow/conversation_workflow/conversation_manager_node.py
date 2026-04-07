@@ -28,6 +28,7 @@ class ConversationManagerNode(Node):
         self.state = ManagerState.IDLE
         self.pending_tool_call = None
         self.is_timeout_closing_speech = False
+        self.is_tool_completion_speech = False
         self.sound_volume = 0.5
         self.enable_conversation = False
         self.no_tool_tts_neutral_emote_chance = 0.30
@@ -104,6 +105,7 @@ class ConversationManagerNode(Node):
             self.state = ManagerState.IDLE
             self.pending_tool_call = None
             self.is_timeout_closing_speech = False
+            self.is_tool_completion_speech = False
 
             interrupt_msg = Bool()
             interrupt_msg.data = True
@@ -221,11 +223,14 @@ class ConversationManagerNode(Node):
             self.get_logger().info("Interaction Complete. Returning to Waiting for explicit follow-up or timeout.")
 
             # If no tool call was requested, occasionally add a neutral emote for extra expressiveness.
-            if self.neutral_emote_options and random.random() < self.no_tool_tts_neutral_emote_chance:
+            if not self.is_tool_completion_speech and self.neutral_emote_options and random.random() < self.no_tool_tts_neutral_emote_chance:
                 emote_msg = String()
                 emote_msg.data = random.choice(self.neutral_emote_options)
                 self.walk_emote_pub.publish(emote_msg)
                 self.get_logger().info(f"No tool call this turn. Requested random neutral emote: {emote_msg.data}")
+
+            # Clear one-shot marker after handling post-TTS behavior.
+            self.is_tool_completion_speech = False
 
             self.state = ManagerState.WAITING_FOR_FOLLOW_UP
 
@@ -296,6 +301,7 @@ class ConversationManagerNode(Node):
         # Publish <EOF> so the TTS node emits /waddle/speech_done when done speaking.
         completion_line = result.message if result.message else "Done."
         self.state = ManagerState.SPEAKING
+        self.is_tool_completion_speech = True
 
         speak_msg = String()
         speak_msg.data = completion_line

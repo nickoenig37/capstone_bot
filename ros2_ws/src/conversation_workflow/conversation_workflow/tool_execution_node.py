@@ -291,7 +291,7 @@ class ToolExecutionNode(Node):
                 env=environment,
                 check=True
             )
-        elif tool_name == "sleep":
+        elif tool_name == "sleep_time":
             sleep_msg = Empty()
             self._sleep_pub.publish(sleep_msg)
 
