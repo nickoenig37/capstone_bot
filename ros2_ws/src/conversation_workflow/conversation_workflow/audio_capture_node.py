@@ -20,7 +20,7 @@ from conversation_workflow.components.voice_activity_detector.voice_activity_det
 CHUNK_SIZE = 512                      # Number of audio samples per frame (must be 512 for Silero VAD at 16kHz)
 RATE = 16000                          # Sample rate in Hz for the microphone input
 CHANNELS = 1                          # Mono input, equivalent to arecord default channel count
-ALSA_INPUT_DEVICE = "plughw:2,0"      # Match arecord -D plughw:2,0
+ALSA_INPUT_DEVICE = "plughw:0,0"      # Match arecord -D plughw:2,0
 PRE_WAKE_BUFFER_SEC = 5               # Amount of audio (in seconds) to keep in the ring buffer before wake word detection, to capture pre-wake context
 MODEL_PATH = "waddle_wake_word.onnx"  # Default model filename for wake word detection
 THRESHOLD = 0.25                      # Detection threshold for the wake word model
@@ -94,6 +94,7 @@ class AudioCaptureNode(Node):
         self.follow_up_duration_sec = 0.0
         self.is_first_utterance_after_wake = False
         self.sound_volume = 0.5
+        self.enable_conversation = False
 
         # Audio Stream
         self.p = pyaudio.PyAudio()
@@ -138,6 +139,7 @@ class AudioCaptureNode(Node):
         self.ready_sub = self.create_subscription(Bool, '/waddle/ready_for_follow_up', self.ready_callback, 10)
         self.end_sub = self.create_subscription(Bool, '/waddle/end_conversation', self.end_callback, 10)
         self.sound_volume_sub = self.create_subscription(Float32, '/walk/sound_volume', self.sound_volume_callback, 10)
+        self.enable_conversation_sub = self.create_subscription(Bool, '/walk/EnableConversation', self.enable_conversation_callback, 10)
 
         # Read the mic fast enough to prevent ALSA buffer overflows
         self.create_timer(0.01, self.audio_callback)
@@ -145,6 +147,18 @@ class AudioCaptureNode(Node):
 
     def sound_volume_callback(self, msg: Float32):
         self.sound_volume = max(0.0, min(5.0, float(msg.data)))
+
+    def enable_conversation_callback(self, msg: Bool):
+        was_enabled = self.enable_conversation
+        self.enable_conversation = bool(msg.data)
+
+        if was_enabled != self.enable_conversation:
+            self.get_logger().info(f"EnableConversation updated: {self.enable_conversation}")
+
+        if not self.enable_conversation:
+            self.reset_to_idle()
+            self.wake_engine.reset()
+            self.vad_engine.reset()
 
     def _resolve_input_device_index(self, device_name: str):
         """
@@ -197,6 +211,10 @@ class AudioCaptureNode(Node):
         
         # Convert raw audio data to int16 numpy array
         audio_int16 = np.frombuffer(data, dtype=np.int16)
+
+        # Hard gate the workflow while conversation mode is disabled.
+        if not self.enable_conversation:
+            return
 
         # If the node is waiting for the wake word, add audio to the ring buffer and check for wake word detection
         if self.state == AudioState.WAITING_FOR_WAKE:
@@ -305,6 +323,10 @@ class AudioCaptureNode(Node):
         It uses an asynchronous call and sets up a callback to handle the response when it arrives.
         """
 
+        if not self.enable_conversation:
+            self.reset_to_idle()
+            return
+
         if not self.stt_client.wait_for_service(timeout_sec=1.0):
             self.get_logger().error("STT Service offline! Dropping audio.")
             self.reset_to_idle()
@@ -347,6 +369,10 @@ class AudioCaptureNode(Node):
         it logs an error with the exception details. Finally, it transitions the node to the WAITING_FOR_TTS state
         to be ready for the next interaction.
         """
+        if not self.enable_conversation:
+            self.reset_to_idle()
+            return
+
         try:
             response = future.result()
             if not response.success:
@@ -366,6 +392,9 @@ class AudioCaptureNode(Node):
         """
         Called when the conversation manager node signals that it is ready for follow-up.
         """
+        if not self.enable_conversation:
+            return
+
         if self.state == AudioState.WAITING_FOR_SYSTEM and msg.data == True:
             self.state = AudioState.WAITING_FOR_FOLLOW_UP
             self.follow_up_duration_sec = 0.0
@@ -388,6 +417,9 @@ class AudioCaptureNode(Node):
         self.ring_buffer.clear()
         self.speech_frames.clear()
         self.is_first_utterance_after_wake = False
+        self.speech_duration_sec = 0.0
+        self.silence_duration_sec = 0.0
+        self.follow_up_duration_sec = 0.0
         self.state = AudioState.WAITING_FOR_WAKE
         self.get_logger().info("Ready for next interaction.")
 

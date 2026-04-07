@@ -1,5 +1,6 @@
 import subprocess
 import os
+import threading
 
 VOICE = "en-us+f4"  # Nasal formant
 PITCH = "0"         # High pitch
@@ -11,6 +12,9 @@ class TTS:
     """
     def __init__(self, volume=0.5):
         self.set_volume(volume)
+        self._proc_lock = threading.Lock()
+        self._espeak_proc = None
+        self._play_proc = None
 
     def set_volume(self, volume):
         clamped_volume = max(0.0, min(1.0, float(volume)))
@@ -60,6 +64,10 @@ class TTS:
                 stdin=espeak_proc.stdout, 
                 env=custom_env
             )
+
+            with self._proc_lock:
+                self._espeak_proc = espeak_proc
+                self._play_proc = play_proc
             
             # Allow espeak to cleanly close if the 'play' process exits early
             espeak_proc.stdout.close()
@@ -74,6 +82,24 @@ class TTS:
             print(f"[TTS] Missing dependency: {e}. Ensure 'espeak-ng' and 'sox' are installed.")
         except Exception as e:
             print(f"[TTS] Error during playback: {e}")
+        finally:
+            with self._proc_lock:
+                self._espeak_proc = None
+                self._play_proc = None
+
+    def stop(self):
+        """
+        Immediately stop any in-flight playback.
+        """
+        with self._proc_lock:
+            play_proc = self._play_proc
+            espeak_proc = self._espeak_proc
+
+            if play_proc is not None and play_proc.poll() is None:
+                play_proc.terminate()
+
+            if espeak_proc is not None and espeak_proc.poll() is None:
+                espeak_proc.terminate()
 
 # ==========================================
 #  Standalone Test Mode: When this file is run directly, it simulates how the node would behave

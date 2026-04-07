@@ -35,6 +35,7 @@ class TTSNode(Node):
         # Subscribe to the topic '/waddle/speak' of type String, executing speak_callback when a message is received
         self.subscription = self.create_subscription(String, '/waddle/speak', self.speak_callback, 10)
         self.sound_volume_sub = self.create_subscription(Float32, '/walk/sound_volume', self.sound_volume_callback, 10)
+        self.interrupt_sub = self.create_subscription(Bool, '/waddle/interrupt_speech', self.interrupt_callback, 10)
         
         # Create a publisher to the topic '/waddle/speech_done' of type Bool, indicating when speech is finished for the manager node
         self.done_publisher = self.create_publisher(Bool, '/waddle/speech_done', 10)
@@ -55,6 +56,20 @@ class TTSNode(Node):
 
         # Put the incoming text into the queue for the background thread
         self.speech_queue.put(text)
+
+    def interrupt_callback(self, msg: Bool):
+        if not msg.data:
+            return
+
+        self.get_logger().info("Interrupt received. Stopping current speech and clearing queue.")
+        self.tts.stop()
+
+        while True:
+            try:
+                _ = self.speech_queue.get_nowait()
+                self.speech_queue.task_done()
+            except queue.Empty:
+                break
 
     def process_queue(self):
         """

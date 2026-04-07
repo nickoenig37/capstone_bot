@@ -62,6 +62,10 @@ class RLWalk:
         self.sleep_restore_deadline = None
         self._prev_eye_blinking = None
         self._prev_projector_state = None
+        self.stand_hold_active = False
+        self.stand_hold_transition_duration = 0.8
+        self.stand_hold_transition_start_t = None
+        self.stand_hold_start_pose = None
         self.sound_volume_step = 0.05
         self.sound_volume = max(0.0, min(1.0, float(sound_volume)))
 
@@ -252,6 +256,83 @@ class RLWalk:
             self.current_emote_hold_pose = current_pos_dict.copy() if self.pending_emote_blocking else None
             self.pending_emote_blocking = False
 
+    def _apply_emote_overrides(self, action_dict):
+        """
+        Apply active emote outputs on top of a provided base action dictionary.
+        """
+        if not self.emote_manager.playing:
+            return action_dict
+
+        if self.current_emote_blocking:
+            if self.current_emote_hold_pose is not None:
+                action_dict = self.current_emote_hold_pose.copy()
+            else:
+                action_dict = make_action_dict(self.init_pos.copy(), list(self.hwi.joints.keys()))
+
+        dt = 1.0 / self.control_freq
+        emote_overrides = self.emote_manager.step(dt, action_dict)
+
+        for joint_name, position in emote_overrides.items():
+            action_dict[joint_name] = position
+
+        if not self.emote_manager.playing:
+            self.current_emote_blocking = False
+            self.current_emote_hold_pose = None
+
+        return action_dict
+
+    def request_stand_hold(self):
+        """
+        Stop locomotion, transition to turn-on pose, and remain standing.
+        Emote requests are still processed while in this mode.
+        """
+        current_pos_array = self.hwi.get_present_positions()
+        if current_pos_array is None:
+            return False, "Could not read current joint positions"
+
+        self.stand_hold_start_pose = np.array(current_pos_array)
+        self.stand_hold_transition_start_t = time.time()
+        self.stand_hold_active = True
+        self.paused = False
+        self.last_commands = [0.0] * 7
+
+        return True, "Stand hold requested"
+
+    def clear_stand_hold(self):
+        current_pos_array = self.hwi.get_present_positions()
+        if current_pos_array is not None:
+            current_pose = np.array(current_pos_array)
+            self.motor_targets = current_pose.copy()
+            self.prev_motor_targets = current_pose.copy()
+            self.last_action = np.zeros(self.num_dofs)
+            self.last_last_action = np.zeros(self.num_dofs)
+            self.last_last_last_action = np.zeros(self.num_dofs)
+            if self.action_filter is not None:
+                self.action_filter.last_action = current_pose.copy()
+                self.action_filter.current_action = current_pose.copy()
+                self.filter_start_t = time.time()
+
+        self.stand_hold_active = False
+        self.stand_hold_transition_start_t = None
+        self.stand_hold_start_pose = None
+
+    def _get_stand_hold_action_dict(self):
+        target_pose = np.array(self.init_pos.copy())
+
+        if (
+            self.stand_hold_transition_start_t is not None
+            and self.stand_hold_start_pose is not None
+        ):
+            elapsed = time.time() - self.stand_hold_transition_start_t
+            alpha = min(1.0, elapsed / self.stand_hold_transition_duration)
+            blended = (1.0 - alpha) * self.stand_hold_start_pose + alpha * target_pose
+            if alpha >= 1.0:
+                self.stand_hold_transition_start_t = None
+                self.stand_hold_start_pose = None
+            target_pose = blended
+
+        return make_action_dict(target_pose, list(self.hwi.joints.keys()))
+
     def request_emote(self, emote_name, blocking=False):
         """
         Sets emote to the next pending emote to be played in the control loop.
@@ -431,7 +512,15 @@ class RLWalk:
                 self.adjust_sound_volume(self.sound_volume_step)
 
             if self.buttons.LT.triggered:
-                print(f"LT pressed")
+                if self.stand_hold_active:
+                    self.clear_stand_hold()
+                    print("RESUME WALK")
+                else:
+                    accepted, reason = self.request_stand_hold()
+                    if accepted:
+                        print("STAND HOLD")
+                    else:
+                        print(f"Stand hold rejected: {reason}")
 
             if self.buttons.RT.triggered:
                 print(f"RT pressed")
@@ -458,7 +547,20 @@ class RLWalk:
                 else:
                     print("UNPAUSE")
 
-        if self.paused:
+        if self.paused and not self.stand_hold_active:
+            return True
+
+        if self.stand_hold_active:
+            action_dict = self._get_stand_hold_action_dict()
+            action_dict = self._apply_emote_overrides(action_dict)
+            self.hwi.set_position_all(action_dict)
+            self.loop_i += 1
+            took = time.time() - t
+            if (1 / self.control_freq - took) < 0:
+                print(
+                    "Policy control budget exceeded by",
+                    np.around(took - 1 / self.control_freq, 3),
+                )
             return True
 
         obs = self.get_obs()
@@ -506,24 +608,7 @@ class RLWalk:
         self.motor_targets[5:9] = head_motor_targets
 
         action_dict = make_action_dict(self.motor_targets, list(self.hwi.joints.keys()))
-
-        # Check if an emote is playing and overwrite specific joints.
-        if self.emote_manager.playing:
-            if self.current_emote_blocking:
-                if self.current_emote_hold_pose is not None:
-                    action_dict = self.current_emote_hold_pose.copy()
-                else:
-                    action_dict = make_action_dict(self.init_pos.copy(), list(self.hwi.joints.keys()))
-
-            dt = 1.0 / self.control_freq
-            emote_overrides = self.emote_manager.step(dt, action_dict)
-
-            for joint_name, position in emote_overrides.items():
-                action_dict[joint_name] = position
-
-            if not self.emote_manager.playing:
-                self.current_emote_blocking = False
-                self.current_emote_hold_pose = None
+        action_dict = self._apply_emote_overrides(action_dict)
 
         self.hwi.set_position_all(action_dict)
 

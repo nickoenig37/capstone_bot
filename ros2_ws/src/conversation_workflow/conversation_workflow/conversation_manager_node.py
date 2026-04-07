@@ -29,6 +29,7 @@ class ConversationManagerNode(Node):
         self.pending_tool_call = None
         self.is_timeout_closing_speech = False
         self.sound_volume = 0.5
+        self.enable_conversation = False
 
         # Short lines used when the user does not provide a follow-up in time.
         self.timeout_follow_up_lines = [
@@ -64,10 +65,12 @@ class ConversationManagerNode(Node):
         self.create_subscription(Bool, '/waddle/follow_up_timeout', self.on_follow_up_timeout, 10)  # Follow-up Timeout: When the user does not speak within the follow-up timeout window and the robot should reset to idle
         self.create_subscription(String, '/waddle/pending_tool', self.on_pending_tool_call, 10)     # Pending Tool: When the LLM has triggered a tool that the manager must start execution
         self.create_subscription(Float32, '/walk/sound_volume', self.on_sound_volume, 10)
+        self.create_subscription(Bool, '/walk/EnableConversation', self.on_enable_conversation, 10)
 
         # --- Define the outputs, the publishers/services that the Manager uses ---
         self.llm_pub = self.create_publisher(String, '/waddle/llm_input', 10)                       # LLM Input: To send text that the human said to the LLM node
         self.tts_pub = self.create_publisher(String, '/waddle/speak', 10)                           # TTS Input: To send generated text from the LLM to the TTS node
+        self.interrupt_speech_pub = self.create_publisher(Bool, '/waddle/interrupt_speech', 10)     # Speech Interrupt: To force TTS to stop immediately
         self.end_pub = self.create_publisher(Bool, '/waddle/end_conversation', 10)                  # End Conversation: To signal to the audio node to listen for the wake word
         self.ready_pub = self.create_publisher(Bool, '/waddle/ready_for_follow_up', 10)             # Ready for Follow-up: To signal to the audio node to listen for follow up
         self.tool_client = ActionClient(self, ExecuteToolCall, 'execute_tool_call')                 # Tool Execution: To send tool calls to the execution node
@@ -77,12 +80,38 @@ class ConversationManagerNode(Node):
     def on_sound_volume(self, msg: Float32):
         self.sound_volume = max(0.0, min(5.0, float(msg.data)))
 
+    def on_enable_conversation(self, msg: Bool):
+        was_enabled = self.enable_conversation
+        self.enable_conversation = bool(msg.data)
+
+        if was_enabled != self.enable_conversation:
+            self.get_logger().info(f"EnableConversation updated: {self.enable_conversation}")
+
+        # If conversation gets disabled while active, force a clean reset so wake-word flow is blocked.
+        if not self.enable_conversation and self.state != ManagerState.IDLE:
+            self.get_logger().info("EnableConversation set to False. Resetting workflow to IDLE.")
+            self.state = ManagerState.IDLE
+            self.pending_tool_call = None
+            self.is_timeout_closing_speech = False
+
+            interrupt_msg = Bool()
+            interrupt_msg.data = True
+            self.interrupt_speech_pub.publish(interrupt_msg)
+
+            end_msg = Bool()
+            end_msg.data = True
+            self.end_pub.publish(end_msg)
+
     # --- Event Handlers ---
     def on_wake_detected(self, msg):
         """
         Triggers when the wake word is detected from the wake word node.
         Transitions the state from IDLE to LISTENING and plays a random bootup sound.
         """
+        if not self.enable_conversation:
+            self.get_logger().info("Wake detected but EnableConversation is False. Ignoring wake event.")
+            return
+
         # If we are already doing something, ignore the wake word. This prevents the robot from triggering itself while talking.
         if self.state != ManagerState.IDLE:
             return
@@ -133,6 +162,9 @@ class ConversationManagerNode(Node):
         """
         Stores the tool call to be executed after speech completes.
         """
+        if not self.enable_conversation:
+            return
+
         self.pending_tool_call = json.loads(msg.data)
         self.get_logger().info(f"Queued tool call: {self.pending_tool_call['name']}")
 

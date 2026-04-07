@@ -3,6 +3,7 @@ from rclpy.node import Node
 from std_msgs.msg import String
 from std_msgs.msg import Empty
 from std_msgs.msg import Float32
+from std_msgs.msg import Bool
 from waddle.walk import RLWalk
 
 class WalkNode(Node):
@@ -42,6 +43,7 @@ class WalkNode(Node):
         self.party_time_request_sub = self.create_subscription(Empty, "/walk/request_party_time", self._on_party_time_request, 10)
         self.sleep_request_sub = self.create_subscription(Empty, "/walk/request_sleep", self._on_sleep_request, 10)
         self.sound_volume_pub = self.create_publisher(Float32, "/walk/sound_volume", 10)
+        self.enable_conversation_pub = self.create_publisher(Bool, "/walk/EnableConversation", 10)
 
         self.get_logger().info("walk_node started")
 
@@ -89,6 +91,10 @@ class WalkNode(Node):
             sound_volume_msg = Float32()
             sound_volume_msg.data = float(self.walk.sound_volume)
             self.sound_volume_pub.publish(sound_volume_msg)
+
+            enable_conversation_msg = Bool()
+            enable_conversation_msg.data = bool(self.walk.stand_hold_active)
+            self.enable_conversation_pub.publish(enable_conversation_msg)
 
             if not keep_running:
                 self.get_logger().warn("Walk requested stop; shutting down ROS")
