@@ -1,26 +1,41 @@
-## Building ROS Packages
-- Each package under `src` is a different ROS package. To build and test one of them specifically:
-1. Run the following to build the package in the `ros2_ws` directory:
+# Building ROS Packages
+
+Each folder under `ros2_ws/src/` is its own ROS 2 package. Build from the workspace root:
+
+```bash
+colcon build
+```
+
+To build only one package:
 
 ```bash
 colcon build --packages-select <package_name>
 ```
 
-2. Run the following for ROS to be able to identify the built package:
+After building, source the workspace so ROS can see the installed packages:
 
 ```bash
 source install/setup.bash
 ```
 
-3. Run the following to activate a node from the package
+Run a node from a built package with:
 
 ```bash
 ros2 run <package_name> <node_name>
 ```
 
-## Common ROS commands to run
-- Listing current active nodes:
+Launch files are started with:
+
+```bash
+ros2 launch <package_name> <launch_file>.launch.py
+```
+
+## Common Commands
+
+List active nodes:
 
 ```bash
 ros2 node list
 ```
+
+List launch arguments or inspect a package with the ROS 2 CLI as needed. If you are rebuilding frequently, clean only the package that changed instead of deleting the whole workspace.

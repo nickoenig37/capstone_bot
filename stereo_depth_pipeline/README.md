@@ -1,15 +1,16 @@
 # Stereo Depth Pipeline
 
-End-to-end pipeline to train a two-view (left/right RGB) neural network to predict per-pixel depth using D435 depth supervision.
+This folder is a separate research pipeline for stereo depth learning. It is not part of the main robot runtime, but it follows the same general idea: use paired left/right RGB images and depth supervision to predict per-pixel depth.
 
-## Components
-- `datasets/` : Dataset loaders (two-view RGB + registered depth, masking).
-- `models/` : Stereo depth neural networks (baseline early-fusion UNet-style + optional correlation).
-- `losses/` : Composite losses (masked L1, smoothness, scale-invariant RMSE).
-- `utils/` : Helpers for metrics, visualization, I/O.
-- `registration/` : Camera calibration + depth registration utilities.
-- `scripts/` : Executable scripts for training, evaluation, inference.
-- `configs/` : YAML config files specifying dataset paths, hyperparameters.
+## What Is In Here
+
+- `datasets/`: dataset loaders for stereo RGB pairs and registered depth.
+- `models/`: stereo depth models, including baseline early-fusion and optional correlation-based variants.
+- `losses/`: masked L1, smoothness, and scale-invariant depth losses.
+- `utils/`: metrics, visualization, and file I/O helpers.
+- `registration/`: camera calibration and depth registration tools.
+- `scripts/`: training, evaluation, and inference entry points.
+- `configs/`: YAML files for dataset paths and hyperparameters.
 
 ## Quick Start
 
@@ -18,56 +19,48 @@ python -m venv venv
 source venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-# Train
 python scripts/train.py --config configs/default.yaml
-# Inference
 python scripts/infer.py --model checkpoints/best.pth --dataset /path/to/registered_dataset_root --output pred.png
 ```
 
-## Dataset Format (after registration)
-```
+## Expected Dataset Layout
+
+```text
 DATASET_ROOT/
   000001/
-    left.npy          # RGB uint8 HxWx3
-    right.npy         # RGB uint8 HxWx3
-    depth.npy         # float32 meters HxW (aligned to left camera)
-    meta.json         # optional metadata
+    left.npy
+    right.npy
+    depth.npy
+    meta.json
   000002/
     ...
 ```
 
-If depth is uint16 (millimeters) convert to float32 meters. Invalid pixels should be 0.
+Conventions:
 
-## Calibration & Registration Overview
-1. Capture chessboard images from left, right, D435 RGB.
+- `left.npy` and `right.npy` should be uint8 RGB arrays with shape `H x W x 3`.
+- `depth.npy` should be float32 meters aligned to the left camera.
+- Invalid pixels should be `0`.
+- If your source depth is stored in millimeters, convert it before training.
+
+## Calibration And Registration
+
+The typical registration flow is:
+
+1. Capture calibration images for the left camera, right camera, and D435 RGB camera.
 2. Calibrate intrinsics for each camera.
-3. Calibrate extrinsics (R,t) between D435 and left camera.
-4. Back-project D435 depth → 3D points.
-5. Transform to left camera frame using extrinsics.
-6. Project to left image plane → aligned depth map.
-7. Save aligned depth as `depth.npy` in each sample folder.
+3. Estimate the extrinsics between the D435 and the left camera.
+4. Back-project the D435 depth map into 3D.
+5. Transform the 3D points into the left camera frame.
+6. Reproject into the left image plane to create an aligned depth map.
+7. Save the aligned depth as `depth.npy` in each sample directory.
 
-Scripts in `registration/` assist with steps 2–6.
+## Model And Loss Notes
 
-## Loss Functions
-- Masked L1: ignore invalid depth pixels (==0 or > max_range).
-- Smoothness: encourages spatial smoothness while preserving edges.
-- Optional Scale-Invariant Log RMSE: improves relative depth accuracy.
+- Masked L1 ignores invalid depth pixels.
+- Smoothness loss encourages locally consistent depth predictions.
+- Scale-invariant terms help when the absolute depth scale is harder to recover.
 
-## Model Variants
-- `StereoEarlyFusionUNet`: Concatenate left/right → encoder → decoder.
-- `StereoCorrelationNet` (placeholder): Builds a cost volume from feature correlation (future work).
+## Current Scope
 
-## Metrics
-- MAE (m) on valid pixels.
-- RMSE (m).
-- δ thresholds (optional future): fraction of pixels where max(pred/gt, gt/pred) < 1.25^k.
-
-## Roadmap
-- [ ] Implement cost volume variant.
-- [ ] Mixed precision training.
-- [ ] TensorBoard or WandB logging.
-- [ ] ONNX export for deployment.
-
-## License
-MIT (adjust if needed).
+This folder is best understood as an experimental training pipeline. If you are extending it, keep the data format and registration assumptions explicit in the code and in the corresponding config files.

@@ -1,13 +1,33 @@
-## Instructions To Setup Servos
-- Have to run the following command to make sure user has access to dialout:
+# Servo Setup
 
-`sudo usermod -aG dialout $USER`
+Use this guide when connecting the servo controller board for the first time.
 
-- After rebooting and running `groups`, `dialout` should be in the list!
-- Before connecting the servo controller, run the following:
+## Give The User Serial Access
 
-`dmesg -w`
+Add your user to the `dialout` group:
 
-- Once you connect the servo controller, you will see a new device connected that will tell you where it connected, which needs to be provided to `set_servo_positions.py`
-  - It should be `ttyACM0`, unless we change where the servo controller is connected
+```bash
+sudo usermod -aG dialout $USER
+```
 
+Reboot, then confirm the group was applied:
+
+```bash
+groups
+```
+
+## Identify The Servo Controller
+
+Before plugging in the controller, start watching kernel logs:
+
+```bash
+dmesg -w
+```
+
+After you connect the controller, note the new serial device that appears. In many setups it is `ttyACM0`, but use the device name reported on your machine.
+
+## Next Step
+
+Pass the detected serial device into `set_servo_positions.py` when you are ready to test or configure the motors.
+
+Verify the controller path with a motor test before moving on to runtime calibration.

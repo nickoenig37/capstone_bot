@@ -1,11 +1,33 @@
-## Quickstart guide
+# Open Source Description
 
-for launching the robot description in RViz2.
+This package provides the open-source frame variant of the robot description. It mirrors the main description package, but uses the alternate URDF and mesh set that matches the open-source model.
 
-After sourcing and stuff run:
+## Quick Start
+
+After building and sourcing the ROS 2 workspace, launch the Gazebo scene with:
 
 ```bash
-ros2 launch robot_description gazebo.launch.py
+ros2 launch open_source_description gazebo.launch.py
 ```
 
-and if you want to pause at start add `pause:=true` at the end of the command.
+To pause the simulation at startup:
+
+```bash
+ros2 launch open_source_description gazebo.launch.py pause:=true
+```
+
+## Launch Arguments
+
+The launch file supports the same pose and simulation arguments as the main robot description package:
+
+- `use_sim_time`
+- `x_pose`
+- `y_pose`
+- `z_pose`
+
+## Package Contents
+
+- `launch/`: Gazebo launch files.
+- `urdf/`: alternate robot description files.
+- `config/`: package configuration.
+- `meshes/`: mesh assets for the open-source frame.

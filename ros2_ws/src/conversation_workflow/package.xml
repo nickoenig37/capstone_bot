@@ -3,9 +3,9 @@
 <package format="3">
   <name>conversation_workflow</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>ROS 2 speech workflow package for audio capture, STT, LLM, TTS, and conversation orchestration.</description>
   <maintainer email="luai.hawa@gmail.com">waddle</maintainer>
-  <license>TODO: License declaration</license>
+  <license>Apache-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
   <build_depend>ament_cmake_python</build_depend>

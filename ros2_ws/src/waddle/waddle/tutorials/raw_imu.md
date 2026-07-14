@@ -1,52 +1,65 @@
-# IMU Setup Guide and Important Information on IMU
-- Tutorial For: raw_imu.py, and testing the IMU connection and its values read
+# IMU Setup
 
-### Pin mapping
-| IMU Pin | Description      | Connection on Board | Wire Color        |
-|---------|------------------|---------------------|-------------------|
-| VCC- 1  | Power Supply     | 3.3V or 5V          |   Red             |
-| GND- 9  | Ground           | GND                 |   Black           |
-| SDA- 3  | I2C Data Line    | SDA                 |   Blue            |
-| SCL- 5  | I2C Clock Line   | SCL                 |   Yellow          |
+This tutorial covers the IMU wiring and the steps needed to run `raw_imu.py`.
 
-If not already done, add your user to the i2c group to have permission to access the i2c bus:
+## Wiring
+
+| IMU Pin | Description | Board Connection | Wire Color |
+| --- | --- | --- | --- |
+| VCC-1 | Power supply | 3.3V or 5V | Red |
+| GND-9 | Ground | GND | Black |
+| SDA-3 | I2C data | SDA | Blue |
+| SCL-5 | I2C clock | SCL | Yellow |
+
+## Permissions
+
+Add your user to the `i2c` group:
 
 ```bash
 sudo usermod -aG i2c $USER
 ```
-- Need to restart after this
-- Check by making sure i2c is listed in groups:
+
+Reboot, then check that `i2c` appears in the group list:
+
 ```bash
 groups
 ```
 
-Install this (if not already installed) to access GPIO pin configuration:
+## Required Tools
+
+Install I2C tools and Python packaging support:
+
 ```bash
 sudo apt-get update
 sudo apt-get install -y i2c-tools python3-pip
 ```
 
-Run this to see if you have a connection (you're looking for there to be a 4a or 4b in the grid) 
-- Try both -1 and -7:
+## Confirm The Bus
+
+Scan the available I2C buses and look for the IMU address in the output:
+
 ```bash
 sudo i2cdetect -y -r 1
 sudo i2cdetect -y -r 7
 ```
 
-Python required packages for drivers
-```bash
-# Install the hardware abstraction layer
-pip3 install adafruit-blinka
+## Python Dependencies
 
-# Install the BNO085 driver
+Install the drivers used by the IMU scripts:
+
+```bash
+pip3 install adafruit-blinka
 pip3 install adafruit-circuitpython-bno08x
 ```
 
-Then you must verify with a script
-- Before running the main driver, verify Blinka is mapping the pins correctly. Create a file named test_blinka.py with the following code:
+## Sanity Check
+
+Before running the main IMU script, confirm that Blinka can see the board and initialize I2C:
+
 ```python
 import board
 import busio
+
 print(f"Board detected: {board.board_id}")
 try:
     i2c = busio.I2C(board.SCL, board.SDA)
@@ -55,5 +68,9 @@ try:
     i2c.deinit()
 except Exception as e:
     print(f"I2C Init Failed: {e}")
-    print("Troubleshooting: Check permissions or try 'sudo' (though you should fix permissions instead).")
+    print("Troubleshooting: check permissions or verify the wiring.")
 ```
+
+## Run The IMU Script
+
+Once the wiring and permissions are correct, run the IMU reader from the runtime or ROS package that uses it.

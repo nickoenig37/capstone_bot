@@ -3,7 +3,7 @@
 <package format="3">
   <name>waddle</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>ROS 2 package containing Waddle robot Python components, tutorials, and setup helpers.</description>
   <maintainer email="luai.hawa@gmail.com">waddle</maintainer>
   <license>Apache-2.0</license>
 

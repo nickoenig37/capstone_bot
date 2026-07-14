@@ -1,31 +1,36 @@
-# How To Setup a New Pin Configuration
-1. Create a dts file/modify the existing one, `waddle_pin_configuration.dts`, and add the respective pin configurations
-    - Instructions for how to set a GPIO pin to in/out/bi-directional is commented in `waddle_pin_configuration.dts`
-    - It is best to create a new one everytime with a different name to not overwrite the last one if it errors out
-2. Run the following to create a `.dtbo` file:
+# Jetson Pin Configuration
 
-    `dtc -O dtb -o waddle_pin_configuration.dtbo <file_name>.dts`
+Use this guide when you need to create or update a Jetson pinmux overlay for the capstone robot.
 
-    OR for the existing file:
+## Workflow
 
-    `dtc -O dtb -o waddle_pin_configuration.dtbo waddle_pin_configuration.dts`
+1. Edit `waddle_pin_configuration.dts` or create a new `.dts` file with the desired pin settings.
+1. Compile the device tree overlay:
 
-3. Run the following to move the `.dtbo` file to the `/boot` directory:
+```bash
+dtc -O dtb -o waddle_pin_configuration.dtbo waddle_pin_configuration.dts
+```
 
-    `sudo cp <file_name>.dtbo /boot`
+1. Copy the generated overlay into `/boot`:
 
-    OR for the existing file:
+```bash
+sudo cp waddle_pin_configuration.dtbo /boot
+```
 
-    `sudo cp waddle_pin_configuration.dtbo /boot`
+1. Open Jetson-IO and load the new overlay:
 
-4. Run the following to open the GPIO configuration GUI, and load in the new pin configuration:
+```bash
+sudo /opt/nvidia/jetson-io/jetson-io.py
+```
 
-    `sudo /opt/nvidia/jetson-io/jetson-io.py`
+1. In the UI, choose `Configure Jetson 40pin Header`, then `Configure for compatible hardware`, then select the overlay name from the `.dts` file.
+1. Save the pin changes and reboot the Jetson.
 
-    - Select `Configure Jetson 40pin Header`
-    - Select `Configure for compatible hardware`
-    - Select your configuration, which is the overlay name you provided in the `.dts` file
-        - If an error occurs, this means that there is something wrong with the `.dts` file. Changes must be made to it and all steps starting from 2 must be repeated.
-    - Select `Save pin changes`
-    - Select `Save and reboot to reconfigure pins`
-    - The Jetson will now reboot with the new configuration, and you can test them!
+## Validation
+
+After reboot, confirm the pins behave as expected before moving on to the servo, microphone, or IMU setup steps.
+
+## Notes
+
+- Keep a working copy of the previous overlay while iterating.
+- If Jetson-IO reports an error, fix the `.dts` file and repeat the compile and copy steps.
